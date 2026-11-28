@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parent &amp; Student Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #f1f5f9; color: #0f172a; padding-bottom: 75px; }
+
+  .topbar { background: linear-gradient(120deg, #1d4ed8, #2563eb); color: #fff; padding: 16px 18px 18px; }
+  .logo-top-img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: #fff; border: 2px solid rgba(255,255,255,0.85); display: block; margin-bottom: 10px; }
+  .title { font-size: 21px; font-weight: 900; line-height: 1.25; }
+  .badge-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .badge { background: #fef08a; color: #0f172a; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 6px; }
+  .sub { font-size: 12px; opacity: 0.95; margin-top: 8px; line-height: 1.4; }
+  .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .pill-btn { background: rgba(255,255,255,0.22); color: #fff; border: 1px solid rgba(255,255,255,0.45); padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .cal-pick-wrap { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #0f172a; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; margin-top: 8px; }
+  .cal-pick-wrap input[type="date"] { border: none; padding: 2px 4px; font-size: 12px; font-weight: 700; color: #0f172a; background: transparent; cursor: pointer; }
+
+  .wrap { max-width: 1240px; margin: 12px auto; padding: 0 12px; }
+  .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(15,23,42,0.04); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  input, select.inp, button.btn { padding: 8px 10px; border-radius: 7px; font-size: 12px; border: 1px solid #94a3b8; background: #fff; color: #0f172a; }
+  button.btn { border: none; font-weight: 700; cursor: pointer; }
+  .b-blue { background: #2563eb; color: #fff; }
+  .b-green { background: #16a34a; color: #fff; }
+  .b-gray { background: #e2e8f0; color: #0f172a; }
+
+  .sync-bar { font-size: 12px; font-weight: 700; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; padding: 9px 12px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .refresh-btn { background: #e2e8f0; color: #0f172a; border: none; border-radius: 7px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+  .blocked-box { background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; border-radius: 10px; padding: 14px; margin-bottom: 12px; font-weight: 700; }
+  .saved-schools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .sch-chip { background: #e0e7ff; color: #1e3a8a; border: 1px solid #a5b4fc; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .sch-chip.active { background: #1d4ed8; color: #fff; }
+  .match-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-top: 10px; }
+  .match-item { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .notice-bar { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .notice-bar.has-unread { border: 2px solid #ef4444; background: #fef2f2; }
+  .notice-bar.all-read { border: 1px solid #86efac; background: #f0fdf4; }
+  .bell-btn { display: inline-flex; align-items: center; gap: 8px; background: #16a34a; color: #fff; border: none; border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .bell-btn.ringing { background: #dc2626; }
+  .unread-count-pill { display: inline-block; background: #fef08a; color: #991b1b; font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 999px; }
+  .notice-hint { margin-top: 6px; font-size: 11px; color: #475569; font-weight: 600; }
+  .notice-box { border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; margin-top: 8px; cursor: pointer; transition: background 0.15s; }
+  .notice-box.unread { border-left: 5px solid #ef4444; background: #fef2f2; border-color: #fca5a5; }
+  .notice-box.read { border-left: 5px solid #16a34a; background: #f0fdf4; border-color: #86efac; }
+  .notice-body { margin-top: 6px; font-size: 13px; line-height: 1.5; white-space: pre-line; color: #0f172a; }
+
+  .stu-strip-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; margin-bottom: 12px; overflow: hidden; box-shadow: 0 2px 6px rgba(15,23,42,0.04); }
+  .stu-strip-bar { padding: 14px; background: #fff; cursor: pointer; }
+  .stu-strip-bar:hover { background: #f8fafc; }
+  .stu-top-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .stu-strip-name { font-size: 16px; font-weight: 800; color: #0f172a; }
+  .stu-strip-cls { font-size: 11px; font-weight: 700; color: #334155; background: #e2e8f0; padding: 2px 8px; border-radius: 6px; }
+  .prev-mo-red-badge { background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+  .stu-pill-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .due-pill { background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 8px; }
+  .ok-pill { background: #f0fdf4; color: #15803d; border: 1px solid #86efac; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 8px; }
+  .exam-tag-pill { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 8px; }
+  .arrow-ind { font-size: 12px; font-weight: 800; color: #1d4ed8; padding: 0 4px; }
+  .strip-rm-btn { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
+
+  .stu-detail-drawer { border-top: 1px solid #cbd5e1; padding: 14px; background: #f8fafc; }
+  .sec-sub-title { font-size: 13px; font-weight: 800; color: #1e3a8a; margin-bottom: 8px; }
+  .detail-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .detail-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .detail-box span { color: #475569; font-weight: 700; }
+  .detail-box strong { color: #0f172a; font-weight: 800; text-align: right; }
+
+  .month-list-clean { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .month-row-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+  .month-row-card.m-paid { background: #f0fdf4; border-color: #86efac; }
+  .month-row-card.m-due { background: #fef2f2; border-color: #fca5a5; }
+  .m-name-bold { font-weight: 800; color: #0f172a; min-width: 90px; }
+  .m-meta-txt { font-size: 11px; color: #475569; }
+  .m-status-txt { font-weight: 800; text-align: right; }
+
+  .yr-due-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .yr-due-btn { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .yr-due-btn.active { background: #dc2626; color: #fff; border-color: #dc2626; }
+  .yr-due-btn.clean { background: #f0fdf4; color: #15803d; border-color: #86efac; }
+  .yr-due-btn.clean.active { background: #16a34a; color: #fff; border-color: #16a34a; }
+  .summary-foot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  .foot-stat-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; font-size: 12px; }
+  .foot-stat-box span { display: block; font-size: 11px; color: #475569; font-weight: 700; }
+  .foot-stat-box strong { display: block; font-size: 14px; font-weight: 900; margin-top: 3px; }
+
+  .help-fab { position: fixed; right: 16px; bottom: 16px; z-index: 90; background: #1d4ed8; color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .help-modal { position: fixed; right: 16px; bottom: 68px; z-index: 95; width: 290px; background: #fff; border: 1px solid #94a3b8; border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+  .help-link { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <img id="topSchoolLogo" src="" alt="School Logo" class="logo-top-img hide">
+  <div class="title" id="topSchoolName">Parent &amp; Student Portal</div>
+  <div class="badge-row">
+    <span class="badge" id="topCodeBadge">CODE: -</span>
+    <span class="badge" id="calBadge">Calendar: -</span>
+  </div>
+  <div class="sub" id="topLocLine">Principal Mobile: - | State: - | District: - | PIN: -</div>
+  <div class="top-actions">
+    <button type="button" class="pill-btn" onclick="toggleSchoolBox()" id="btnSchoolToggle">School Setup</button>
+    <button type="button" class="pill-btn" onclick="toggleLang()" id="langToggleBtn">हिन्दी / English</button>
+  </div>
+  <label class="cal-pick-wrap" title="Select Calendar Date">
+    <span>📅</span>
+    <input type="date" id="topCalDateInp" onchange="onPickTopCalendarDate()">
+  </label>
+</div>
+
+<div class="wrap">
+  <div class="sync-bar">
+    <span id="syncStatusTxt">Supabase: Ready</span>
+    <button type="button" class="refresh-btn" onclick="loadSchoolData()" id="btnRefreshTop">Refresh</button>
+  </div>
+
+  <div id="blockedBanner" class="blocked-box hide">
+    This School Code is currently blocked. Please contact support.
+  </div>
+
+  <div id="portalBody">
+    <div class="notice-bar all-read" id="noticeSection">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="bell-btn" id="bellNoticeBtn" onclick="toggleNoticesOpen()">
+          <span>🔔</span>
+          <span id="noticeHeadingTxt">School Notices</span>
+          <span id="unreadBadge" class="unread-count-pill hide">0</span>
+        </button>
+      </div>
+      <div class="notice-hint" id="noticeHintTxt">Click notice to mark read (turns Green)</div>
+      <div id="noticesContainer" class="hide"></div>
+    </div>
+
+    <div id="schoolSelectCard" class="card">
+      <div class="row">
+        <input type="text" id="inpState" placeholder="State" style="width:120px;">
+        <input type="text" id="inpDistrict" placeholder="District" style="width:120px;">
+        <input type="text" id="inpPin" placeholder="PIN Code" style="width:95px;">
+        <input type="text" id="inpSchoolName" placeholder="School Name" style="flex:1;min-width:150px;">
+        <input type="text" id="inpSchoolCode" placeholder="School Code" style="width:120px;">
+        <button type="button" class="btn b-blue" onclick="loadSchoolData()" id="btnLoadSchool">Load School</button>
+        <button type="button" class="btn b-green" onclick="addCurrentSchoolToList()" id="btnAddSchoolList">+ Add to School</button>
+        <button type="button" class="btn b-gray" onclick="toggleSchoolBox()" id="btnHideSchool">Hide</button>
+      </div>
+      <div class="saved-schools" id="savedSchoolsList"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:0;">
+        <button type="button" class="btn b-blue" onclick="toggleAddStudentBox()" id="btnToggleAddStu">+ Add Student / विद्यार्थी जोड़ें</button>
+      </div>
+
+      <div id="addStudentBox" class="match-box hide">
+        <div class="row">
+          <select class="inp" id="mClass">
+            <option value="" id="optAllClasses">All Classes</option>
+            <option value="Nursery">Nursery</option><option value="LKG">LKG</option><option value="UKG">UKG</option>
+            <option value="Class 1">Class 1</option><option value="Class 2">Class 2</option><option value="Class 3">Class 3</option>
+            <option value="Class 4">Class 4</option><option value="Class 5">Class 5</option><option value="Class 6">Class 6</option>
+            <option value="Class 7">Class 7</option><option value="Class 8">Class 8</option><option value="Class 9">Class 9</option>
+            <option value="Class 10">Class 10</option><option value="Class 11">Class 11</option><option value="Class 12">Class 12</option>
+          </select>
+          <input type="text" id="mStuName" placeholder="Student Name">
+          <input type="text" id="mMother" placeholder="Mother's Name">
+          <input type="text" id="mFather" placeholder="Father's Name">
+          <input type="date" id="mDob" title="Date of Birth">
+          <button type="button" class="btn b-green" onclick="findMatchingStudents()" id="btnFindStu">Find Student</button>
+        </div>
+        <div id="matchResults"></div>
+      </div>
+    </div>
+
+    <div id="selectedStudentsArea"></div>
+  </div>
+</div>
+
+<button type="button" class="help-fab" onclick="toggleHelp()" id="btnHelpFab">Help</button>
+<div id="helpBox" class="help-modal hide">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong style="font-size:13px;" id="helpTitleTxt">Support</strong>
+    <button type="button" onclick="toggleHelp()" style="border:none;background:none;font-weight:800;cursor:pointer;">✕</button>
+  </div>
+  <a class="help-link" href="https://wa.me/919044506138" target="_blank" rel="noopener">WhatsApp: 9044506138</a>
+  <div class="help-link">Mobile: 9044506138</div>
+  <a class="help-link" href="mailto:schoolportal.help.in@gmail.com">Gmail: schoolportal.help.in@gmail.com</a>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://uaogdjzazgtpujfhmweh.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_C3_KBdmox0LM_lgRxp_EAA__j8x3lHW";
+  const sbClient = (window.supabase && SUPABASE_URL && SUPABASE_KEY)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+
+  const STORAGE_KEY = "parent_portal_final_v9_updated";
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const monthsHi = ["जनवरी","फरवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितंबर","अक्टूबर","नवंबर","दिसंबर"];
+  const examKeys = ["ex1", "ex2", "ex3"];
+
+  const nowP = new Date();
+  let state = {
+    lang: "en",
+    calYear: nowP.getFullYear(),
+    calMonth: nowP.getMonth(),
+    selDate: nowP.toISOString().slice(0, 10),
+    schoolCode: "",
+    schoolBoxOpen: true,
+    savedSchools: [],
+    selectedStudentIds: [],
+    expandedStudentIds: [],
+    activeStudentYearMap: {},
+    readNoticeIds: [],
+    noticesOpen: false,
+    isBlocked: false,
+    schoolInfo: null,
+    students: [],
+    yearMap: {},
+    notices: []
+  };
+
+  function getTodayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function setSyncText(msg) {
+    const el = document.getElementById("syncStatusTxt");
+    if (el) el.textContent = msg;
+  }
+
+  function toggleHelp() {
+    document.getElementById("helpBox").classList.toggle("hide");
+  }
+
+  function toggleSchoolBox() {
+    state.schoolBoxOpen = !state.schoolBoxOpen;
+    saveLocal();
+    renderSchoolBox();
+  }
+
+  function renderSchoolBox() {
+    const el = document.getElementById("schoolSelectCard");
+    if (el) el.classList.toggle("hide", !state.schoolBoxOpen);
+  }
+
+  function saveLocal() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (p && typeof p === "object") {
+        state = {
+          ...state,
+          ...p,
+          selDate: p.selDate || getTodayStr(),
+          savedSchools: Array.isArray(p.savedSchools) ? p.savedSchools : [],
+          selectedStudentIds: Array.isArray(p.selectedStudentIds) ? p.selectedStudentIds : [],
+          expandedStudentIds: Array.isArray(p.expandedStudentIds) ? p.expandedStudentIds : [],
+          readNoticeIds: Array.isArray(p.readNoticeIds) ? p.readNoticeIds : [],
+          yearMap: (p.yearMap && typeof p.yearMap === "object") ? p.yearMap : {}
+        };
+      }
+    } catch (e) {}
+  }
+
+  function toggleLang() {
+    state.lang = state.lang === "en" ? "hi" : "en";
+    saveLocal();
+    renderAll();
+  }
+
+  function onPickTopCalendarDate() {
+    const val = document.getElementById("topCalDateInp").value;
+    if (!val) return;
+    state.selDate = val;
+    const parts = val.split("-");
+    if (parts.length === 3) {
+      state.calYear = Number(parts[0]);
+      state.calMonth = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+    }
+    saveLocal();
+    renderAll();
+    loadSchoolData();
+  }
+
+  function toggleAddStudentBox() {
+    document.getElementById("addStudentBox").classList.toggle("hide");
+  }
+
+  function toggleNoticesOpen() {
+    state.noticesOpen = !state.noticesOpen;
+    saveLocal();
+    renderNotices();
+  }
+
+  function markSingleNoticeRead(id) {
+    if (!state.readNoticeIds.includes(id)) {
+      state.readNoticeIds.push(id);
+      saveLocal();
+      renderNotices();
+    }
+  }
+
+  function addCurrentSchoolToList() {
+    const code = (document.getElementById("inpSchoolCode").value || state.schoolCode || "").trim().toUpperCase();
+    if (!code) return;
+    state.schoolCode = code;
+    if (!state.savedSchools.includes(code)) state.savedSchools.push(code);
+    state.schoolBoxOpen = false;
+    saveLocal();
+    renderSavedSchools();
+    renderSchoolBox();
+    loadSchoolData();
+  }
+
+  function selectSavedSchool(code) {
+    state.schoolCode = code;
+    document.getElementById("inpSchoolCode").value = code;
+    state.schoolBoxOpen = false;
+    saveLocal();
+    renderSchoolBox();
+    loadSchoolData();
+  }
+
+  function renderSavedSchools() {
+    const el = document.getElementById("savedSchoolsList");
+    el.innerHTML = state.savedSchools.map(c =>
+      `<button type="button" class="sch-chip ${c === state.schoolCode ? "active" : ""}" onclick="selectSavedSchool('${c}')">${c}</button>`
+    ).join("");
+  }
+
+  function getAdmissionMonthIndexForYear(st, yrNum) {
+    if (!st.admDate) return 0;
+    const parts = String(st.admDate).split("-");
+    if (parts.length >= 2) {
+      const aYr = Number(parts[0]);
+      const aMo = Number(parts[1]) - 1;
+      if (yrNum < aYr) return 12;
+      if (yrNum === aYr && aMo >= 0 && aMo <= 11) return aMo;
+    }
+    return 0;
+  }
+
+  function getMaxBillableMonthIndexForYear(yrNum, moNum) {
+    const now = new Date();
+    const realYr = now.getFullYear();
+    const realMo = now.getMonth();
+    if (yrNum < realYr) return 11;
+    if (yrNum > realYr) return -1;
+    return Math.min(moNum, realMo);
+  }
+
+  function getAdmissionMonthIndex(st) {
+    return getAdmissionMonthIndexForYear(st, Number(state.calYear));
+  }
+
+  function getMaxBillableMonthIndex() {
+    return getMaxBillableMonthIndexForYear(Number(state.calYear), Number(state.calMonth));
+  }
+
+  function getExamPaid(st, k) {
+    const rec = st.examRecords && st.examRecords[k];
+    if (rec && typeof rec === "object") return Number(rec.paidAmt || 0);
+    return 0;
+  }
+
+  function getExamSet(st, k) {
+    const rec = st.examRecords && st.examRecords[k];
+    if (rec && typeof rec === "object") return Number(rec.setAmt || 0);
+    return Number(st.exams?.[k] || 0);
+  }
+
+  function getExamDate(st, k) {
+    const rec = st.examRecords && st.examRecords[k];
+    if (rec && typeof rec === "object") return rec.date || "";
+    return "";
+  }
+
+  function findStudentInYearMap(st, yrKey) {
+    const arr = state.yearMap?.[yrKey] || [];
+    return arr.find(x => x && (x.id === st.id || (x.name && st.name && x.name.trim().toLowerCase() === st.name.trim().toLowerCase())));
+  }
+
+  function parseYearMonthFromDateStr(dStr) {
+    if (!dStr) return null;
+    const parts = String(dStr).split("-");
+    if (parts.length >= 2) {
+      const yr = Number(parts[0]);
+      const mo = Number(parts[1]) - 1;
+      if (!Number.isNaN(yr) && !Number.isNaN(mo) && mo >= 0 && mo <= 11) {
+        return { yr, mo };
+      }
+    }
+    return null;
+  }
+
+  function getParPaidForYearMonth(st, yrKey, mIdx) {
+    const rec = findStudentInYearMap(st, String(yrKey));
+    const source = rec || st;
+    if (String(yrKey) === String(state.calYear)) {
+      return Number(st.months?.[mIdx]?.paid ?? source.months?.[mIdx]?.paid ?? 0);
+    }
+    return Number(source.months?.[mIdx]?.paid ?? 0);
+  }
+
+  function calcStudentFee(st) {
+    const mFee = Number(st.monthlyFee || 0);
+    const tFee = st.hasTransport ? Number(st.transportFee || 0) : 0;
+    const perMonth = mFee + tFee;
+    const selYr = Number(state.calYear);
+    const startMo = getAdmissionMonthIndexForYear(st, selYr);
+    const maxDueMo = getMaxBillableMonthIndexForYear(selYr, Number(state.calMonth));
+
+    let monthPaid = 0;
+    let monthDue = 0;
+    let dueMonthsCount = 0;
+
+    for (let i = 0; i < 12; i++) {
+      const p = Number(st.months?.[i]?.paid || 0);
+      monthPaid += p;
+      const isDueMonth = (i >= startMo) && (i <= maxDueMo) && (perMonth > 0) && (p < perMonth);
+      if (isDueMonth) {
+        monthDue += (perMonth - p);
+        dueMonthsCount++;
+      }
+    }
+
+    let prevYearDue = 0;
+    let prevYearMonthsCount = 0;
+    let prevYearPaid = 0;
+    const admYM = parseYearMonthFromDateStr(st.admDate);
+    if (admYM && perMonth > 0) {
+      const startTotalMo = admYM.yr * 12 + admYM.mo;
+      const endPrevTotalMo = selYr * 12 - 1;
+      for (let tMo = startTotalMo; tMo <= endPrevTotalMo; tMo++) {
+        const y = Math.floor(tMo / 12);
+        const m = tMo % 12;
+        const maxMInY = getMaxBillableMonthIndexForYear(y, 11);
+        if (m <= maxMInY) {
+          const paidAmt = getParPaidForYearMonth(st, String(y), m);
+          prevYearPaid += paidAmt;
+          if (paidAmt < perMonth) {
+            prevYearDue += (perMonth - paidAmt);
+            prevYearMonthsCount++;
+          }
+        }
+      }
+    }
+
+    const ex1Set = getExamSet(st, "ex1"), ex1Paid = getExamPaid(st, "ex1");
+    const ex2Set = getExamSet(st, "ex2"), ex2Paid = getExamPaid(st, "ex2");
+    const ex3Set = getExamSet(st, "ex3"), ex3Paid = getExamPaid(st, "ex3");
+
+    const ex1Due = Math.max(0, ex1Set - ex1Paid);
+    const ex2Due = Math.max(0, ex2Set - ex2Paid);
+    const ex3Due = Math.max(0, ex3Set - ex3Paid);
+
+    const examSetTotal = ex1Set + ex2Set + ex3Set;
+    const examPaidTotal = ex1Paid + ex2Paid + ex3Paid;
+    const examDueTotal = ex1Due + ex2Due + ex3Due;
+
+    const yearBreakdowns = [];
+    const realCurYr = new Date().getFullYear();
+    const maxInspectYr = Math.max(selYr, realCurYr);
+    const startYrLoop = admYM ? admYM.yr : selYr;
+    for (let yLoop = startYrLoop; yLoop <= maxInspectYr; yLoop++) {
+      const yStr = String(yLoop);
+      const yRec = findStudentInYearMap(st, yStr);
+      const srcObj = (yLoop === selYr) ? st : (yRec || st);
+      const yPerMo = (yLoop === selYr)
+        ? perMonth
+        : (Number(srcObj.monthlyFee ?? st.monthlyFee ?? 0) + ((srcObj.hasTransport ?? st.hasTransport) ? Number(srcObj.transportFee ?? st.transportFee ?? 0) : 0));
+      const yStartMo = getAdmissionMonthIndexForYear(srcObj, yLoop);
+      const yMaxMo = (yLoop === selYr) ? maxDueMo : getMaxBillableMonthIndexForYear(yLoop, 11);
+
+      let yMonthPaid = 0;
+      let yMonthDue = 0;
+      let yDueMoCnt = 0;
+      const yMonthsList = [];
+
+      for (let mIdx = 0; mIdx < 12; mIdx++) {
+        const mRaw = srcObj.months?.[mIdx] || { paid: 0, date: "" };
+        const pVal = Number(mRaw.paid || 0);
+        const dtVal = mRaw.date || "";
+        yMonthPaid += pVal;
+        const isDueM = (mIdx >= yStartMo) && (mIdx <= yMaxMo) && (yPerMo > 0) && (pVal < yPerMo);
+        const dAmt = isDueM ? (yPerMo - pVal) : 0;
+        if (isDueM) {
+          yMonthDue += dAmt;
+          yDueMoCnt++;
+        }
+        yMonthsList.push({
+          mIdx,
+          paid: pVal,
+          date: dtVal,
+          isDue: isDueM,
+          dueAmt: dAmt,
+          perMonth: yPerMo
+        });
+      }
+
+      const yExamsList = examKeys.map((ek, eIdx) => {
+        const exRec = srcObj.examRecords?.[ek];
+        const sAmt = (exRec && typeof exRec === "object") ? Number(exRec.setAmt || 0) : Number(srcObj.exams?.[ek] || 0);
+        const pAmt = (exRec && typeof exRec === "object") ? Number(exRec.paidAmt || 0) : 0;
+        const dtEx = (exRec && typeof exRec === "object") ? (exRec.date || "") : "";
+        const dEx = Math.max(0, sAmt - pAmt);
+        return {
+          key: ek,
+          idx: eIdx + 1,
+          setAmt: sAmt,
+          paidAmt: pAmt,
+          dueAmt: dEx,
+          date: dtEx
+        };
+      });
+
+      const yExamDue = yExamsList.reduce((acc, x) => acc + x.dueAmt, 0);
+      const yExamPaid = yExamsList.reduce((acc, x) => acc + x.paidAmt, 0);
+      const yExamSet = yExamsList.reduce((acc, x) => acc + x.setAmt, 0);
+
+      yearBreakdowns.push({
+        year: yLoop,
+        monthDue: yMonthDue,
+        dueMonthsCount: yDueMoCnt,
+        examDue: yExamDue,
+        examPaid: yExamPaid,
+        examSet: yExamSet,
+        monthPaid: yMonthPaid,
+        totalDue: yMonthDue + yExamDue,
+        monthsList: yMonthsList,
+        examsList: yExamsList
+      });
+    }
+
+    return {
+      mFee,
+      tFee,
+      perMonth,
+      monthPaid,
+      monthDue,
+      dueMonthsCount,
+      prevYearDue,
+      prevYearMonthsCount,
+      prevYearPaid,
+      totalMonthsBadge: dueMonthsCount + prevYearMonthsCount,
+      examSetTotal,
+      examPaidTotal,
+      examDueTotal,
+      paidTotal: monthPaid + examPaidTotal,
+      dueTotal: monthDue + examDueTotal + prevYearDue,
+      annualTotal: (perMonth * 12) + examSetTotal,
+      startMo,
+      maxDueMo,
+      ex1Set, ex1Paid, ex1Due,
+      ex2Set, ex2Paid, ex2Due,
+      ex3Set, ex3Paid, ex3Due,
+      yearBreakdowns
+    };
+  }
+
+  async function loadSchoolData() {
+    const code = (document.getElementById("inpSchoolCode").value || state.schoolCode || "").trim().toUpperCase();
+    if (!code) {
+      setSyncText(state.lang === "hi" ? "डेटा लोड करने के लिए विद्यालय कोड दर्ज करें" : "Enter School Code to load data");
+      return;
+    }
+    state.schoolCode = code;
+    saveLocal();
+
+    if (!sbClient) {
+      setSyncText("Supabase client not ready");
+      return;
+    }
+
+    setSyncText((state.lang === "hi" ? "क्लाउड से लोड हो रहा है: " : "Loading from cloud: ") + code + "...");
+    try {
+      const { data: sch } = await sbClient
+        .from("schools")
+        .select("*")
+        .eq("school_code", code)
+        .maybeSingle();
+
+      if (sch && sch.status === "blocked") {
+        state.isBlocked = true;
+        state.schoolInfo = sch;
+        state.students = [];
+        state.yearMap = {};
+        state.notices = [];
+        saveLocal();
+        renderAll();
+        setSyncText("School Code Blocked: " + code);
+        return;
+      }
+
+      state.isBlocked = false;
+      state.schoolInfo = sch || { school_code: code, school_name: document.getElementById("inpSchoolName").value.trim() || "Parent & Student Portal" };
+
+      const [{ data: stuRows }, { data: notRows }] = await Promise.all([
+        sbClient.from("students").select("*").eq("school_code", code),
+        sbClient.from("notices").select("*").eq("school_code", code)
+      ]);
+
+      const ym = {};
+      (stuRows || []).forEach(r => {
+        const baseObj = { ...(r.student_data || {}), id: r.id, name: r.student_name, cls: r.class_name || "Nursery", roll: r.roll_no || "" };
+        if (baseObj.hidden) return;
+        const ys = r.year_store;
+        if (ys && typeof ys === "object") {
+          Object.keys(ys).forEach(yKey => {
+            const found = (ys[yKey]?.students || []).find(x => x && x.id === r.id);
+            if (found && !found.hidden) {
+              if (!ym[yKey]) ym[yKey] = [];
+              ym[yKey].push({ ...found, id: r.id });
+            }
+          });
+        }
+        const curYKey = String(state.calYear);
+        if (!ym[curYKey]) ym[curYKey] = [];
+        if (!ym[curYKey].some(x => x.id === baseObj.id)) {
+          ym[curYKey].push(baseObj);
+        }
+      });
+
+      state.yearMap = ym;
+      state.students = ym[String(state.calYear)] || [];
+
+      state.notices = (notRows || [])
+        .map(r => ({ ...(r.notice_data || {}), id: r.id, title: r.title, date: r.notice_date || "" }))
+        .sort((a, b) => {
+          const dCmp = String(b.date || "").localeCompare(String(a.date || ""));
+          if (dCmp !== 0) return dCmp;
+          return String(b.id || "").localeCompare(String(a.id || ""));
+        });
+
+      if (sch) {
+        state.schoolBoxOpen = false;
+        if (!state.savedSchools.includes(code)) state.savedSchools.push(code);
+        const sd = sch.school_data || {};
+        document.getElementById("inpSchoolName").value = sch.school_name || sd.name || "";
+        document.getElementById("inpState").value = sd.state || "";
+        document.getElementById("inpDistrict").value = sd.dist || "";
+        document.getElementById("inpPin").value = sd.pin || "";
+      }
+
+      saveLocal();
+      renderAll();
+      setSyncText((state.lang === "hi" ? "क्लाउड से सिंक हुआ: " : "Synced with Supabase: ") + code);
+    } catch (e) {
+      setSyncText(state.lang === "hi" ? "क्लाउड से डेटा लोड नहीं हो सका" : "Could not load data from Supabase");
+    }
+  }
+
+  function findMatchingStudents() {
+    const isHi = state.lang === "hi";
+    const clsVal = document.getElementById("mClass").value;
+    const nVal = document.getElementById("mStuName").value.trim().toLowerCase();
+    const moVal = document.getElementById("mMother").value.trim().toLowerCase();
+    const faVal = document.getElementById("mFather").value.trim().toLowerCase();
+    const dobVal = document.getElementById("mDob").value;
+
+    const matches = state.students.filter(s => {
+      if (clsVal && s.cls !== clsVal) return false;
+      if (nVal && !(s.name || "").toLowerCase().includes(nVal)) return false;
+      if (moVal && !(s.mother || "").toLowerCase().includes(moVal)) return false;
+      if (faVal && !(s.father || "").toLowerCase().includes(faVal)) return false;
+      if (dobVal && (s.dob || "") !== dobVal) return false;
+      return true;
+    });
+
+    const box = document.getElementById("matchResults");
+    if (!matches.length) {
+      box.innerHTML = `<div style="font-size:12px;color:#dc2626;margin-top:6px;">${isHi ? "कोई मेल खाता विद्यार्थी नहीं मिला।" : "No matching student found."}</div>`;
+      return;
+    }
+
+    box.innerHTML = matches.map(st => {
+      const alreadySaved = state.selectedStudentIds.includes(st.id);
+      return `<div class="match-item">
+        <div>
+          <strong>${st.name}</strong> (${st.cls})
+          <div style="font-size:11px;color:#475569;">${isHi ? "पिता" : "Father"}: ${st.father || "-"} | ${isHi ? "माता" : "Mother"}: ${st.mother || "-"} | ${isHi ? "जन्म तिथि" : "DOB"}: ${st.dob || "-"}</div>
+        </div>
+        <button type="button" class="btn ${alreadySaved ? "b-gray" : "b-green"}" style="padding:5px 11px;font-size:11px;" onclick="saveStudentToHome('${st.id}')">
+          ${alreadySaved ? (isHi ? "सेव है" : "Saved") : (isHi ? "सेव करें" : "Save")}
+        </button>
+      </div>`;
+    }).join("");
+  }
+
+  function saveStudentToHome(stuId) {
+    if (!state.selectedStudentIds.includes(stuId)) {
+      state.selectedStudentIds.push(stuId);
+    }
+    state.expandedStudentIds = state.expandedStudentIds.filter(id => id !== stuId);
+    saveLocal();
+    document.getElementById("addStudentBox").classList.add("hide");
+    document.getElementById("matchResults").innerHTML = "";
+    renderSelectedStudents();
+  }
+
+  function selectStudentInspectYear(stuId, yrVal) {
+    if (!state.activeStudentYearMap || typeof state.activeStudentYearMap !== "object") {
+      state.activeStudentYearMap = {};
+    }
+    state.activeStudentYearMap[stuId] = Number(yrVal);
+    if (!state.expandedStudentIds.includes(stuId)) {
+      state.expandedStudentIds.push(stuId);
+    }
+    saveLocal();
+    renderSelectedStudents();
+  }
+
+  function toggleStudentDrawer(stuId) {
+    if (state.expandedStudentIds.includes(stuId)) {
+      state.expandedStudentIds = state.expandedStudentIds.filter(id => id !== stuId);
+    } else {
+      state.expandedStudentIds.push(stuId);
+    }
+    saveLocal();
+    renderSelectedStudents();
+  }
+
+  function removeStudentCard(ev, stuId) {
+    if (ev) ev.stopPropagation();
+    state.selectedStudentIds = state.selectedStudentIds.filter(id => id !== stuId);
+    state.expandedStudentIds = state.expandedStudentIds.filter(id => id !== stuId);
+    saveLocal();
+    renderSelectedStudents();
+  }
+
+  function renderSelectedStudents() {
+    const isHi = state.lang === "hi";
+    const area = document.getElementById("selectedStudentsArea");
+    const mLabels = isHi ? monthsHi : months;
+    const chosen = state.students.filter(s => state.selectedStudentIds.includes(s.id));
+
+    if (!chosen.length) {
+      area.innerHTML = "";
+      return;
+    }
+
+    area.innerHTML = chosen.map((st, idx) => {
+      const f = calcStudentFee(st);
+      const isExpanded = state.expandedStudentIds.includes(st.id);
+
+      const prevRedBadge = f.prevYearMonthsCount > 0
+        ? `<span class="prev-mo-red-badge">+${f.prevYearMonthsCount} ${isHi ? "माह बकाया" : "Mo Prev"}</span>`
+        : "";
+
+      const monthDuePill = f.dueTotal > 0
+        ? `<span class="due-pill">${isHi ? "कुल बकाया" : "Due"} (${f.totalMonthsBadge} ${isHi ? "माह" : "Mo"}): ₹${f.dueTotal.toLocaleString()}</span>`
+        : `<span class="ok-pill">${isHi ? "बकाया: ₹0" : "No Due"}</span>`;
+
+      const examTagHtml = f.examDueTotal > 0
+        ? `<span class="exam-tag-pill">+ ${isHi ? "परीक्षा शुल्क" : "Exam Fees"}: ₹${f.examDueTotal.toLocaleString()}</span>`
+        : (f.examSetTotal > 0 ? `<span class="exam-tag-pill">+ ${isHi ? "परीक्षा शुल्क" : "Exam Fees"}</span>` : "");
+
+      const chosenYrNum = Number(state.activeStudentYearMap?.[st.id] || state.calYear);
+      const activeYb = (f.yearBreakdowns || []).find(y => y.year === chosenYrNum) || (f.yearBreakdowns?.[f.yearBreakdowns.length - 1]);
+
+      const viewMonthsList = activeYb ? activeYb.monthsList : [];
+      const monthRowsHtml = viewMonthsList.map((mItem) => {
+        const mIdx = mItem.mIdx;
+        const pVal = mItem.paid;
+        const isDueM = mItem.isDue;
+        const clsName = pVal > 0 ? "m-paid" : (isDueM ? "m-due" : "");
+        const dueAmt = mItem.dueAmt;
+
+        const statusStr = pVal > 0
+          ? (isHi ? `जमा: ₹${pVal.toLocaleString()}` : `Paid: ₹${pVal.toLocaleString()}`)
+          : (isDueM ? (isHi ? `बकाया: ₹${dueAmt.toLocaleString()}` : `Due: ₹${dueAmt.toLocaleString()}`) : (isHi ? "कोई विवरण नहीं" : "No Entry"));
+
+        const dateStr = pVal > 0 && mItem.date
+          ? (isHi ? `तिथि: ${mItem.date}` : `Date: ${mItem.date}`)
+          : "";
+
+        return `<div class="month-row-card ${clsName}">
+          <div>
+            <div class="m-name-bold">${mLabels[mIdx]} (${activeYb ? activeYb.year : state.calYear})</div>
+            <div class="m-meta-txt">${isHi ? "मासिक शुल्क" : "Monthly"}: ₹${mItem.perMonth.toLocaleString()}</div>
+          </div>
+          <div class="m-status-txt">
+            <div>${statusStr}</div>
+            ${dateStr ? `<div class="m-meta-txt">${dateStr}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+
+      const viewExamsList = activeYb ? activeYb.examsList : [];
+      const examRowsHtml = viewExamsList.map((exItem) => {
+        const setAmt = exItem.setAmt;
+        const paidAmt = exItem.paidAmt;
+        const dueAmt = exItem.dueAmt;
+        const dt = exItem.date;
+        const clsName = dueAmt > 0 ? "m-due" : (paidAmt > 0 ? "m-paid" : "");
+        return `<div class="month-row-card ${clsName}">
+          <div>
+            <div class="m-name-bold">${isHi ? "परीक्षा शुल्क" : "Exam Fee"} ${exItem.idx} (${activeYb ? activeYb.year : state.calYear})</div>
+            <div class="m-meta-txt">${isHi ? "निर्धारित" : "Set"}: ₹${setAmt.toLocaleString()}</div>
+          </div>
+          <div class="m-status-txt">
+            <div>${isHi ? "जमा" : "Paid"}: ₹${paidAmt.toLocaleString()} | ${isHi ? "बकाया" : "Due"}: ₹${dueAmt.toLocaleString()}</div>
+            ${paidAmt > 0 && dt ? `<div class="m-meta-txt">${isHi ? "तिथि" : "Date"}: ${dt}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+
+      const transportTxt = st.hasTransport
+        ? `${isHi ? "हाँ" : "Yes"} (₹${f.tFee.toLocaleString()})`
+        : `${isHi ? "नहीं" : "No"}`;
+
+      const admYMObj = parseYearMonthFromDateStr(st.admDate);
+      const selTotalMo = Number(state.calYear) * 12 + Number(state.calMonth);
+      const admTotalMo = admYMObj ? (admYMObj.yr * 12 + admYMObj.mo) : selTotalMo;
+      const elapsedMonthsInclusive = Math.max(0, selTotalMo - admTotalMo + 1);
+
+      const prevArrearsBlock = (f.prevYearDue > 0 || admYMObj)
+        ? `<div class="detail-stack">
+            <div class="detail-box"><span>${isHi ? "कुल गणना माह (प्रवेश से अब तक)" : "Total Months (Adm to Date)"}</span><strong>${elapsedMonthsInclusive} ${isHi ? "माह" : "Mo"}</strong></div>
+            <div class="detail-box"><span>${isHi ? "पिछले वर्षों का बकाया" : "Previous Years Arrears"}</span><strong style="color:${f.prevYearDue > 0 ? "#dc2626" : "#15803d"};">₹${f.prevYearDue.toLocaleString()} (${f.prevYearMonthsCount} ${isHi ? "माह" : "Mo"})</strong></div>
+            <div class="detail-box"><span>${isHi ? "वर्तमान सत्र बकाया" : "Current Year Due"}</span><strong style="color:${(f.monthDue + f.examDueTotal) > 0 ? "#dc2626" : "#15803d"};">₹${(f.monthDue + f.examDueTotal).toLocaleString()} (${f.dueMonthsCount} ${isHi ? "माह" : "Mo"})</strong></div>
+          </div>`
+        : "";
+
+      const drawerHtml = isExpanded ? `
+        <div class="stu-detail-drawer">
+          <div class="sec-sub-title">${isHi ? "विद्यार्थी का पूरा विवरण" : "Student Full Details"}</div>
+          <div class="detail-stack">
+            <div class="detail-box"><span>${isHi ? "विद्यार्थी का नाम" : "Student Name"}</span><strong>${st.name}</strong></div>
+            <div class="detail-box"><span>${isHi ? "कक्षा" : "Class"}</span><strong>${st.cls || "-"}</strong></div>
+            <div class="detail-box"><span>${isHi ? "अनुक्रमांक" : "Roll No."}</span><strong>${st.roll || (idx + 1)}</strong></div>
+            <div class="detail-box"><span>${isHi ? "जन्म तिथि" : "Date of Birth"}</span><strong>${st.dob || "-"}</strong></div>
+            <div class="detail-box"><span>${isHi ? "प्रवेश तिथि" : "Admission Date"}</span><strong>${st.admDate || "-"}</strong></div>
+            <div class="detail-box"><span>${isHi ? "पिता का नाम" : "Father's Name"}</span><strong>${st.father || "-"}</strong></div>
+            <div class="detail-box"><span>${isHi ? "माता का नाम" : "Mother's Name"}</span><strong>${st.mother || "-"}</strong></div>
+            <div class="detail-box"><span>${isHi ? "मासिक शुल्क" : "Monthly Fee"}</span><strong>₹${f.mFee.toLocaleString()}</strong></div>
+            <div class="detail-box"><span>${isHi ? "वाहन सुविधा" : "Transport"}</span><strong>${transportTxt}</strong></div>
+          </div>
+
+          ${prevArrearsBlock}
+
+          <div class="sec-sub-title">${isHi ? `${activeYb ? activeYb.year : state.calYear} — 12 महीनों की शुल्क स्थिति` : `${activeYb ? activeYb.year : state.calYear} — 12-Month Fee Status`}</div>
+          <div class="month-list-clean">${monthRowsHtml}</div>
+
+          <div class="sec-sub-title">${isHi ? `${activeYb ? activeYb.year : state.calYear} — परीक्षा शुल्क विवरण` : `${activeYb ? activeYb.year : state.calYear} — Exam Fees Details`}</div>
+          <div class="month-list-clean">${examRowsHtml}</div>
+
+          <div class="summary-foot-grid" style="margin-bottom:14px;">
+            <div class="foot-stat-box"><span>${isHi ? "कुल परीक्षा शुल्क" : "Total Exam Fees"}</span><strong>₹${f.examSetTotal.toLocaleString()}</strong></div>
+            <div class="foot-stat-box"><span>${isHi ? "कुल जमा शुल्क" : "Total Paid"}</span><strong style="color:#16a34a;">₹${f.paidTotal.toLocaleString()}</strong></div>
+            <div class="foot-stat-box"><span>${isHi ? "कुल बकाया शुल्क (पिछला + वर्तमान)" : "Total Due (Prev + Current)"}</span><strong style="color:${f.dueTotal > 0 ? "#dc2626" : "#15803d"};">₹${f.dueTotal.toLocaleString()}</strong></div>
+          </div>
+
+          ${(f.yearBreakdowns || []).some(y => y.totalDue > 0) ? `
+            <div class="sec-sub-title">${isHi ? "बकाया वाले वर्ष देखें (क्लिक करें)" : "Pending Due Years (Click Year to Inspect)"}</div>
+            <div class="yr-due-tabs">
+              ${(f.yearBreakdowns || []).filter(y => y.totalDue > 0).map(yb => {
+                const isSel = activeYb && yb.year === activeYb.year;
+                const exPart = yb.examDue > 0 ? ` + ${isHi ? "परीक्षा" : "Exam"} ₹${yb.examDue.toLocaleString()}` : "";
+                return `<button type="button" class="yr-due-btn ${isSel ? "active" : ""}" onclick="selectStudentInspectYear('${st.id}', ${yb.year})">${yb.year} Due (${yb.dueMonthsCount} ${isHi ? "माह" : "Mo"}: ₹${yb.monthDue.toLocaleString()}${exPart})</button>`;
+              }).join("")}
+            </div>
+          ` : ""}
+        </div>
+      ` : "";
+
+      return `<div class="stu-strip-card">
+        <div class="stu-strip-bar" onclick="toggleStudentDrawer('${st.id}')">
+          <div class="stu-top-line">
+            <span class="stu-strip-name">${st.name}</span>
+            <span class="stu-strip-cls">${st.cls || "-"}</span>
+            ${prevRedBadge}
+          </div>
+          <div class="stu-pill-row">
+            ${monthDuePill}
+            ${examTagHtml}
+            <span class="arrow-ind">${isExpanded ? "▲" : "▼"}</span>
+            <button type="button" class="strip-rm-btn" onclick="removeStudentCard(event, '${st.id}')">✕</button>
+          </div>
+        </div>
+        ${drawerHtml}
+      </div>`;
+    }).join("");
+  }
+
+  function renderNotices() {
+    const isHi = state.lang === "hi";
+    const list = state.notices || [];
+    const unreadCount = list.filter(n => !state.readNoticeIds.includes(n.id)).length;
+
+    const bar = document.getElementById("noticeSection");
+    const bellBtn = document.getElementById("bellNoticeBtn");
+    const badge = document.getElementById("unreadBadge");
+    const cont = document.getElementById("noticesContainer");
+
+    bar.classList.toggle("has-unread", unreadCount > 0);
+    bar.classList.toggle("all-read", unreadCount === 0);
+    bellBtn.classList.toggle("ringing", unreadCount > 0);
+    badge.textContent = `${unreadCount}`;
+    badge.classList.toggle("hide", unreadCount === 0);
+    cont.classList.toggle("hide", !state.noticesOpen);
+
+    if (!list.length) {
+      cont.innerHTML = `<div style="font-size:12px;color:#475569;margin-top:8px;">${isHi ? "कोई सूचना उपलब्ध नहीं है।" : "No notices available."}</div>`;
+      return;
+    }
+
+    cont.innerHTML = list.map(n => {
+      const isUnread = !state.readNoticeIds.includes(n.id);
+      return `<div class="notice-box ${isUnread ? "unread" : "read"}" onclick="markSingleNoticeRead('${n.id}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <strong>${n.title || (isHi ? "सूचना" : "Notice")}</strong>
+            <span class="badge" style="margin-left:6px;">${n.target || (isHi ? "सभी विद्यार्थी / अभिभावक" : "All Students / Parents")}</span>
+            <span class="badge" style="margin-left:4px;background:${isUnread ? "#fecaca" : "#bbf7d0"};color:${isUnread ? "#991b1b" : "#166534"};">
+              ${isUnread ? (isHi ? "नया / अपठित" : "Unread") : (isHi ? "पढ़ा गया" : "Read")}
+            </span>
+          </div>
+          <span style="font-size:11px;color:#334155;font-weight:800;">${n.date || "-"}</span>
+        </div>
+        <div class="notice-body">${n.msg || ""}</div>
+      </div>`;
+    }).join("");
+  }
+
+  function applyLanguageTexts() {
+    const isHi = state.lang === "hi";
+    document.getElementById("btnSchoolToggle").textContent = isHi ? "विद्यालय विवरण" : "School Setup";
+    document.getElementById("langToggleBtn").textContent = "हिन्दी / English";
+    document.getElementById("btnRefreshTop").textContent = isHi ? "ताज़ा करें" : "Refresh";
+
+    document.getElementById("inpState").placeholder = isHi ? "राज्य" : "State";
+    document.getElementById("inpDistrict").placeholder = isHi ? "जनपद / जिला" : "District";
+    document.getElementById("inpPin").placeholder = isHi ? "पिन कोड" : "PIN Code";
+    document.getElementById("inpSchoolName").placeholder = isHi ? "विद्यालय का नाम" : "School Name";
+    document.getElementById("inpSchoolCode").placeholder = isHi ? "विद्यालय कोड" : "School Code";
+    document.getElementById("btnLoadSchool").textContent = isHi ? "विद्यालय लोड करें" : "Load School";
+    document.getElementById("btnAddSchoolList").textContent = isHi ? "+ विद्यालय जोड़ें" : "+ Add to School";
+    document.getElementById("btnHideSchool").textContent = isHi ? "छिपाएँ" : "Hide";
+
+    document.getElementById("btnToggleAddStu").textContent = isHi ? "+ विद्यार्थी जोड़ें" : "+ Add Student / विद्यार्थी जोड़ें";
+    document.getElementById("optAllClasses").textContent = isHi ? "सभी कक्षाएँ" : "All Classes";
+    document.getElementById("mStuName").placeholder = isHi ? "विद्यार्थी का नाम" : "Student Name";
+    document.getElementById("mMother").placeholder = isHi ? "माता का नाम" : "Mother's Name";
+    document.getElementById("mFather").placeholder = isHi ? "पिता का नाम" : "Father's Name";
+    document.getElementById("mDob").title = isHi ? "जन्म तिथि" : "Date of Birth";
+    document.getElementById("btnFindStu").textContent = isHi ? "विद्यार्थी खोजें" : "Find Student";
+
+    document.getElementById("noticeHeadingTxt").textContent = isHi ? "विद्यालय सूचनाएँ" : "School Notices";
+    document.getElementById("noticeHintTxt").textContent = isHi ? "सूचना पढ़ने के लिए क्लिक करें (हरा हो जाएगा)" : "Click notice to mark read (turns Green)";
+    document.getElementById("btnHelpFab").textContent = isHi ? "सहायता" : "Help";
+    document.getElementById("helpTitleTxt").textContent = isHi ? "सहायता" : "Support";
+  }
+
+  function renderTopBanner() {
+    const isHi = state.lang === "hi";
+    const sch = state.schoolInfo || {};
+    const sd = sch.school_data || {};
+    const mName = (isHi ? monthsHi : months)[Number(state.calMonth)] || "Jan";
+
+    const logoSrc = sd.logoUrl || "";
+    const logoImg = document.getElementById("topSchoolLogo");
+    if (logoImg) {
+      if (logoSrc) {
+        logoImg.src = logoSrc;
+        logoImg.classList.remove("hide");
+      } else {
+        logoImg.src = "";
+        logoImg.classList.add("hide");
+      }
+    }
+
+    document.getElementById("topSchoolName").textContent =
+      sch.school_name || sd.name || (isHi ? "अभिभावक एवं विद्यार्थी पोर्टल" : "Parent & Student Portal");
+    document.getElementById("topCodeBadge").textContent = `${isHi ? "कोड" : "CODE"}: ${state.schoolCode || "-"}`;
+    document.getElementById("calBadge").textContent = `${isHi ? "कैलेंडर" : "Calendar"}: ${mName} ${state.calYear}`;
+
+    const calInp = document.getElementById("topCalDateInp");
+    if (calInp) {
+      const mStr = String(Number(state.calMonth) + 1).padStart(2, "0");
+      calInp.value = (state.selDate && state.selDate.startsWith(`${state.calYear}-${mStr}-`))
+        ? state.selDate
+        : `${state.calYear}-${mStr}-01`;
+    }
+
+    const mob = sd.principalMob || "-";
+    const stName = sd.state || document.getElementById("inpState").value || "-";
+    const distName = sd.dist || document.getElementById("inpDistrict").value || "-";
+    const pinCode = sd.pin || document.getElementById("inpPin").value || "-";
+
+    document.getElementById("topLocLine").textContent = isHi
+      ? `प्रधानाचार्य मोबाइल: ${mob} | राज्य: ${stName} | जनपद: ${distName} | पिन: ${pinCode}`
+      : `Principal Mobile: ${mob} | State: ${stName} | District: ${distName} | PIN: ${pinCode}`;
+
+    document.getElementById("blockedBanner").classList.toggle("hide", !state.isBlocked);
+    document.getElementById("portalBody").classList.toggle("hide", Boolean(state.isBlocked));
+  }
+
+  function renderAll() {
+    applyLanguageTexts();
+    renderTopBanner();
+    renderSchoolBox();
+    renderSavedSchools();
+    renderSelectedStudents();
+    renderNotices();
+  }
+
+  loadLocal();
+  if (state.schoolCode) {
+    document.getElementById("inpSchoolCode").value = state.schoolCode;
+  }
+  renderAll();
+  if (state.schoolCode) {
+    loadSchoolData();
+  }
+</script>
+</body>
+</html>

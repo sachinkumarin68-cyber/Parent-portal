@@ -19,6 +19,8 @@
   .pill-btn { background: rgba(255,255,255,0.22); color: #fff; border: 1px solid rgba(255,255,255,0.45); padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
   .cal-pick-wrap { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #0f172a; border-radius: 8px; padding: 4px 9px; font-size: 12px; font-weight: 700; margin-top: 8px; }
   .cal-pick-wrap input[type="date"] { border: none; padding: 2px 4px; font-size: 12px; font-weight: 700; color: #0f172a; background: transparent; cursor: pointer; }
+  .today-circle-btn { background: #16a34a; color: #fff; border: none; border-radius: 999px; width: 26px; height: 26px; font-size: 13px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .today-circle-btn:hover { background: #15803d; }
 
   .wrap { max-width: 1240px; margin: 10px auto; padding: 0 12px; }
   .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(15,23,42,0.04); }
@@ -28,6 +30,8 @@
   .b-blue { background: #2563eb; color: #fff; }
   .b-green { background: #16a34a; color: #fff; }
   .b-gray { background: #e2e8f0; color: #0f172a; }
+
+  .school-err-alert { width: 100%; background: #fef2f2; border: 1.5px solid #ef4444; color: #b91c1c; border-radius: 8px; padding: 9px 11px; font-size: 12px; font-weight: 800; line-height: 1.45; margin-top: 6px; }
 
   .sync-bar { font-size: 12px; font-weight: 700; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; padding: 7px 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   .refresh-btn { background: #e2e8f0; color: #0f172a; border: none; border-radius: 7px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -141,16 +145,19 @@
     <button type="button" class="pill-btn" onclick="toggleSchoolBox()" id="btnSchoolToggle">School Setup</button>
     <button type="button" class="pill-btn" onclick="toggleLang()" id="langToggleBtn">हिन्दी / English</button>
   </div>
-  <label class="cal-pick-wrap" title="Select Calendar Date">
-    <span>📅</span>
-    <input type="date" id="topCalDateInp" onchange="onPickTopCalendarDate()">
-  </label>
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;">
+    <label class="cal-pick-wrap" style="margin-top:0;" title="Select Calendar Date">
+      <span>📅</span>
+      <input type="date" id="topCalDateInp" onchange="onPickTopCalendarDate()">
+    </label>
+    <button type="button" class="today-circle-btn" onclick="resetDateToToday()" title="Reset to Today's Date">↻</button>
+  </div>
 </div>
 
 <div class="wrap">
   <div class="sync-bar">
     <span id="syncStatusTxt">Supabase: Ready</span>
-    <button type="button" class="refresh-btn" onclick="loadSchoolData()" id="btnRefreshTop">Refresh</button>
+    <button type="button" class="refresh-btn" onclick="refreshCurrentSchool()" id="btnRefreshTop">Refresh</button>
   </div>
 
   <div id="blockedBanner" class="blocked-box hide">
@@ -173,15 +180,16 @@
 
     <div id="schoolSelectCard" class="card">
       <div class="row">
-        <input type="text" id="inpState" placeholder="State" style="width:120px;">
+        <input type="text" id="inpState" placeholder="State *" style="width:120px;">
         <input type="text" id="inpDistrict" placeholder="District" style="width:120px;">
-        <input type="text" id="inpPin" placeholder="PIN Code" style="width:95px;">
-        <input type="text" id="inpSchoolName" placeholder="School Name" style="flex:1;min-width:150px;">
-        <input type="text" id="inpSchoolCode" placeholder="School Code" style="width:120px;">
-        <button type="button" class="btn b-blue" onclick="loadSchoolData()" id="btnLoadSchool">Load School</button>
-        <button type="button" class="btn b-green" onclick="addCurrentSchoolToList()" id="btnAddSchoolList">+ Add to School</button>
+        <input type="text" id="inpPin" placeholder="PIN Code *" style="width:95px;">
+        <input type="text" id="inpSchoolName" placeholder="School Name *" style="flex:1;min-width:150px;">
+        <input type="text" id="inpSchoolCode" placeholder="School Code *" style="width:120px;">
+        <button type="button" class="btn b-blue" onclick="verifyAndLoadSchool(false)" id="btnLoadSchool">Load School</button>
+        <button type="button" class="btn b-green" onclick="verifyAndLoadSchool(true)" id="btnAddSchoolList">+ Add to School</button>
         <button type="button" class="btn b-gray" onclick="toggleSchoolBox()" id="btnHideSchool">Hide</button>
       </div>
+      <div id="schoolVerifyAlert" class="school-err-alert hide"></div>
       <div class="saved-schools" id="savedSchoolsList"></div>
     </div>
 
@@ -242,28 +250,82 @@
   const nowP = new Date();
   let activeFullScreenNoticeId = null;
 
-  let state = {
-    lang: "en",
-    calYear: nowP.getFullYear(),
-    calMonth: nowP.getMonth(),
-    selDate: nowP.toISOString().slice(0, 10),
-    schoolCode: "",
-    schoolBoxOpen: true,
-    savedSchools: [],
-    selectedStudentIds: [],
-    expandedStudentIds: [],
-    activeStudentYearMap: {},
-    readNoticeIds: [],
-    noticesOpen: false,
-    isBlocked: false,
-    schoolInfo: null,
-    students: [],
-    yearMap: {},
-    notices: []
-  };
-
   function getTodayStr() {
-    return new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function createFreshParentState() {
+    const tStr = getTodayStr();
+    const parts = tStr.split("-");
+    return {
+      lang: "en",
+      calYear: Number(parts[0]),
+      calMonth: Math.max(0, Math.min(11, Number(parts[1]) - 1)),
+      selDate: tStr,
+      schoolCode: "",
+      verifiedCreds: null,
+      schoolBoxOpen: true,
+      savedSchools: [],
+      selectedStudentIds: [],
+      expandedStudentIds: [],
+      activeStudentYearMap: {},
+      readNoticeIds: [],
+      noticesOpen: false,
+      isBlocked: false,
+      schoolInfo: null,
+      students: [],
+      yearMap: {},
+      notices: []
+    };
+  }
+
+  let state = createFreshParentState();
+
+  function setSchoolVerifyAlert(msg) {
+    const el = document.getElementById("schoolVerifyAlert");
+    if (!el) return;
+    if (!msg) {
+      el.textContent = "";
+      el.classList.add("hide");
+    } else {
+      el.textContent = msg;
+      el.classList.remove("hide");
+    }
+  }
+
+  function normTxt(v) {
+    return String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function resetDateToToday() {
+    const tStr = getTodayStr();
+    const parts = tStr.split("-");
+    state.selDate = tStr;
+    state.calYear = Number(parts[0]);
+    state.calMonth = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+    state.students = state.yearMap?.[String(state.calYear)] || state.students || [];
+    saveLocal();
+    renderAll();
+  }
+
+  function clearDeletedOrInvalidSchool(codeToRemove, alertMsg) {
+    const cleanCode = String(codeToRemove || "").trim().toUpperCase();
+    const keptSchools = (state.savedSchools || []).filter(item => {
+      const c = typeof item === "string" ? item : item?.code;
+      return String(c || "").trim().toUpperCase() !== cleanCode;
+    });
+    const curLang = state.lang;
+    state = createFreshParentState();
+    state.lang = curLang;
+    state.savedSchools = keptSchools;
+    state.schoolBoxOpen = true;
+    saveLocal();
+    renderAll();
+    if (alertMsg) setSchoolVerifyAlert(alertMsg);
   }
 
   function setSyncText(msg) {
@@ -297,7 +359,7 @@
       const p = JSON.parse(raw);
       if (p && typeof p === "object") {
         state = {
-          ...state,
+          ...createFreshParentState(),
           ...p,
           selDate: p.selDate || getTodayStr(),
           savedSchools: Array.isArray(p.savedSchools) ? p.savedSchools : [],
@@ -327,7 +389,9 @@
     }
     saveLocal();
     renderAll();
-    loadSchoolData();
+    if (state.schoolCode && state.verifiedCreds) {
+      fetchVerifiedSchoolRecords(state.schoolCode, false);
+    }
   }
 
   function toggleAddStudentBox() {
@@ -428,32 +492,40 @@
     modal.classList.remove("hide");
   }
 
-  function addCurrentSchoolToList() {
-    const code = (document.getElementById("inpSchoolCode").value || state.schoolCode || "").trim().toUpperCase();
-    if (!code) return;
-    state.schoolCode = code;
-    if (!state.savedSchools.includes(code)) state.savedSchools.push(code);
-    state.schoolBoxOpen = false;
-    saveLocal();
-    renderSavedSchools();
-    renderSchoolBox();
-    loadSchoolData();
-  }
-
   function selectSavedSchool(code) {
-    state.schoolCode = code;
-    document.getElementById("inpSchoolCode").value = code;
-    state.schoolBoxOpen = false;
-    saveLocal();
-    renderSchoolBox();
-    loadSchoolData();
+    const cleanCode = String(code || "").trim().toUpperCase();
+    const found = (state.savedSchools || []).find(item => {
+      const c = typeof item === "string" ? item : item?.code;
+      return String(c || "").trim().toUpperCase() === cleanCode;
+    });
+    if (found && typeof found === "object") {
+      document.getElementById("inpState").value = found.state || "";
+      document.getElementById("inpDistrict").value = found.dist || "";
+      document.getElementById("inpPin").value = found.pin || "";
+      document.getElementById("inpSchoolName").value = found.name || "";
+      document.getElementById("inpSchoolCode").value = found.code || cleanCode;
+      verifyAndLoadSchool(false);
+    } else {
+      document.getElementById("inpSchoolCode").value = cleanCode;
+      state.schoolBoxOpen = true;
+      saveLocal();
+      renderSchoolBox();
+      setSchoolVerifyAlert(
+        state.lang === "hi"
+          ? "कृपया State, PIN Code, School Name और School Code चारों भरकर सत्यापित करें।"
+          : "Please enter all 4 details (State, PIN Code, School Name, and School Code) to verify."
+      );
+    }
   }
 
   function renderSavedSchools() {
     const el = document.getElementById("savedSchoolsList");
-    el.innerHTML = state.savedSchools.map(c =>
-      `<button type="button" class="sch-chip ${c === state.schoolCode ? "active" : ""}" onclick="selectSavedSchool('${c}')">${c}</button>`
-    ).join("");
+    el.innerHTML = (state.savedSchools || []).map(item => {
+      const c = typeof item === "string" ? item : (item?.code || "");
+      const nm = (typeof item === "object" && item?.name) ? ` (${item.name})` : "";
+      if (!c) return "";
+      return `<button type="button" class="sch-chip ${c === state.schoolCode ? "active" : ""}" onclick="selectSavedSchool('${c}')">${c}${nm}</button>`;
+    }).join("");
   }
 
   function getAdmissionMonthIndexForYear(st, yrNum) {
@@ -477,14 +549,6 @@
     return Math.min(moNum, realMo);
   }
 
-  function getAdmissionMonthIndex(st) {
-    return getAdmissionMonthIndexForYear(st, Number(state.calYear));
-  }
-
-  function getMaxBillableMonthIndex() {
-    return getMaxBillableMonthIndexForYear(Number(state.calYear), Number(state.calMonth));
-  }
-
   function getExamPaid(st, k) {
     const rec = st.examRecords && st.examRecords[k];
     if (rec && typeof rec === "object") return Number(rec.paidAmt || 0);
@@ -495,12 +559,6 @@
     const rec = st.examRecords && st.examRecords[k];
     if (rec && typeof rec === "object") return Number(rec.setAmt || 0);
     return Number(st.exams?.[k] || 0);
-  }
-
-  function getExamDate(st, k) {
-    const rec = st.examRecords && st.examRecords[k];
-    if (rec && typeof rec === "object") return rec.date || "";
-    return "";
   }
 
   function findStudentInYearMap(st, yrKey) {
@@ -696,27 +754,150 @@
     return Number.isNaN(dAt) ? 0 : dAt;
   }
 
-  async function loadSchoolData() {
-    const code = (document.getElementById("inpSchoolCode").value || state.schoolCode || "").trim().toUpperCase();
-    if (!code) {
-      setSyncText(state.lang === "hi" ? "डेटा लोड करने के लिए विद्यालय कोड दर्ज करें" : "Enter School Code to load data");
+  async function verifyAndLoadSchool(shouldSaveToList) {
+    const isHi = state.lang === "hi";
+    const inState = document.getElementById("inpState").value.trim();
+    const inDist = document.getElementById("inpDistrict").value.trim();
+    const inPin = document.getElementById("inpPin").value.trim();
+    const inName = document.getElementById("inpSchoolName").value.trim();
+    const inCode = document.getElementById("inpSchoolCode").value.trim().toUpperCase();
+
+    const missingFields = [];
+    if (!inState) missingFields.push("State");
+    if (!inPin) missingFields.push("PIN Code");
+    if (!inName) missingFields.push("School Name");
+    if (!inCode) missingFields.push("School Code");
+
+    if (missingFields.length > 0) {
+      setSchoolVerifyAlert(
+        isHi
+          ? `कृपया सभी 4 अनिवार्य विवरण भरें — खाली फ़ील्ड: ${missingFields.join(", ")}`
+          : `All 4 fields are required! Missing: ${missingFields.join(", ")}`
+      );
       return;
     }
-    state.schoolCode = code;
-    saveLocal();
 
     if (!sbClient) {
-      setSyncText("Supabase client not ready");
+      setSchoolVerifyAlert("Supabase client not ready.");
       return;
     }
 
-    setSyncText((state.lang === "hi" ? "क्लाउड से लोड हो रहा है: " : "Loading from cloud: ") + code + "...");
+    setSyncText(isHi ? "विद्यालय विवरण जाँचा जा रहा है..." : "Verifying 4-point school details...");
     try {
-      const { data: sch } = await sbClient
+      const { data: sch, error } = await sbClient
         .from("schools")
         .select("*")
-        .eq("school_code", code)
+        .eq("school_code", inCode)
         .maybeSingle();
+
+      if (error) {
+        setSchoolVerifyAlert("Database error: " + error.message);
+        return;
+      }
+
+      if (!sch) {
+        setSchoolVerifyAlert(
+          isHi
+            ? `मिलान असफल! "${inCode}" कोड का कोई विद्यालय डेटाबेस में नहीं मिला (या हटा दिया गया है)। डेटा सेव नहीं किया गया।`
+            : `Match Failed! School Code "${inCode}" does not exist in database (or was deleted). Not saved.`
+        );
+        setSyncText(isHi ? "मिलान असफल" : "Verification Failed");
+        return;
+      }
+
+      const sd = sch.school_data || {};
+      const dbState = normTxt(sd.state);
+      const dbPin = normTxt(sd.pin);
+      const dbName = normTxt(sch.school_name || sd.name);
+      const dbCode = String(sch.school_code || "").trim().toUpperCase();
+
+      const mismatches = [];
+      if (dbCode !== inCode) mismatches.push("School Code");
+      if (!dbState || dbState !== normTxt(inState)) mismatches.push("State");
+      if (!dbPin || dbPin !== normTxt(inPin)) mismatches.push("PIN Code");
+      if (!dbName || dbName !== normTxt(inName)) mismatches.push("School Name");
+
+      if (mismatches.length > 0) {
+        setSchoolVerifyAlert(
+          isHi
+            ? `मिलान नहीं हुआ! ये विवरण गलत हैं: ${mismatches.join(", ")}। जब तक चारों (State, PIN Code, School Name, School Code) सही नहीं मिलते, सेव नहीं होगा।`
+            : `Mismatch Alert! These fields did not match: ${mismatches.join(", ")}. All 4 (State, PIN Code, School Name, School Code) must match before saving.`
+        );
+        setSyncText(isHi ? "मिलान त्रुटि — सेव रोका गया" : "Mismatch — Save Blocked");
+        return;
+      }
+
+      setSchoolVerifyAlert("");
+      state.schoolCode = dbCode;
+      state.verifiedCreds = {
+        state: inState,
+        dist: inDist,
+        pin: inPin,
+        name: sch.school_name || sd.name || inName,
+        code: dbCode
+      };
+
+      if (shouldSaveToList) {
+        const entryObj = {
+          code: dbCode,
+          name: sch.school_name || sd.name || inName,
+          state: sd.state || inState,
+          dist: sd.dist || inDist,
+          pin: sd.pin || inPin
+        };
+        const idx = (state.savedSchools || []).findIndex(x => (typeof x === "string" ? x : x?.code) === dbCode);
+        if (idx !== -1) state.savedSchools[idx] = entryObj;
+        else state.savedSchools.push(entryObj);
+      }
+
+      state.schoolBoxOpen = false;
+      saveLocal();
+      await fetchVerifiedSchoolRecords(dbCode, true);
+    } catch (e) {
+      setSchoolVerifyAlert("Verification error: " + (e.message || e));
+    }
+  }
+
+  async function refreshCurrentSchool() {
+    if (!state.schoolCode) {
+      setSchoolVerifyAlert(
+        state.lang === "hi"
+          ? "पहले State, PIN Code, School Name और School Code भरकर लोड करें।"
+          : "Please enter State, PIN Code, School Name, and School Code first."
+      );
+      return;
+    }
+    await fetchVerifiedSchoolRecords(state.schoolCode, true);
+  }
+
+  async function fetchVerifiedSchoolRecords(code, checkRowExists) {
+    const isHi = state.lang === "hi";
+    const cleanCode = String(code || "").trim().toUpperCase();
+    if (!cleanCode || !sbClient) return;
+
+    setSyncText((isHi ? "क्लाउड से लोड हो रहा है: " : "Loading from cloud: ") + cleanCode + "...");
+    try {
+      const { data: sch, error: schErr } = await sbClient
+        .from("schools")
+        .select("*")
+        .eq("school_code", cleanCode)
+        .maybeSingle();
+
+      if (schErr) {
+        setSyncText("Read Error: " + schErr.message);
+        return;
+      }
+
+      if (!sch && checkRowExists) {
+        clearDeletedOrInvalidSchool(
+          cleanCode,
+          isHi
+            ? `विद्यालय "${cleanCode}" डेटाबेस से हटा दिया गया है। पुराना डेटा साफ़ कर दिया गया है, कृपया नया पंजीकरण/सत्यापन करें।`
+            : `School "${cleanCode}" was deleted from database. Saved session cleared — please enter valid school details.`
+        );
+        setSyncText(isHi ? "हटाया गया विद्यालय साफ़ किया गया" : "Deleted school cleared");
+        return;
+      }
 
       if (sch && sch.status === "blocked") {
         state.isBlocked = true;
@@ -726,16 +907,16 @@
         state.notices = [];
         saveLocal();
         renderAll();
-        setSyncText("School Code Blocked: " + code);
+        setSyncText("School Code Blocked: " + cleanCode);
         return;
       }
 
       state.isBlocked = false;
-      state.schoolInfo = sch || { school_code: code, school_name: document.getElementById("inpSchoolName").value.trim() || "Parent & Student Portal" };
+      state.schoolInfo = sch;
 
       const [{ data: stuRows }, { data: notRows }] = await Promise.all([
-        sbClient.from("students").select("*").eq("school_code", code),
-        sbClient.from("notices").select("*").eq("school_code", code)
+        sbClient.from("students").select("*").eq("school_code", cleanCode),
+        sbClient.from("notices").select("*").eq("school_code", cleanCode)
       ]);
 
       const ym = {};
@@ -762,6 +943,10 @@
       state.yearMap = ym;
       state.students = ym[String(state.calYear)] || [];
 
+      const validStuIds = new Set((state.students || []).map(s => s.id));
+      state.selectedStudentIds = (state.selectedStudentIds || []).filter(id => validStuIds.has(id));
+      state.expandedStudentIds = (state.expandedStudentIds || []).filter(id => validStuIds.has(id));
+
       state.notices = (notRows || [])
         .map(r => ({
           ...(r.notice_data || {}),
@@ -778,26 +963,32 @@
           return String(b.id || "").localeCompare(String(a.id || ""));
         });
 
-      if (sch) {
-        state.schoolBoxOpen = false;
-        if (!state.savedSchools.includes(code)) state.savedSchools.push(code);
-        const sd = sch.school_data || {};
-        document.getElementById("inpSchoolName").value = sch.school_name || sd.name || "";
-        document.getElementById("inpState").value = sd.state || "";
-        document.getElementById("inpDistrict").value = sd.dist || "";
-        document.getElementById("inpPin").value = sd.pin || "";
-      }
+      const sd = sch.school_data || {};
+      document.getElementById("inpSchoolName").value = sch.school_name || sd.name || "";
+      document.getElementById("inpState").value = sd.state || "";
+      document.getElementById("inpDistrict").value = sd.dist || "";
+      document.getElementById("inpPin").value = sd.pin || "";
+      document.getElementById("inpSchoolCode").value = cleanCode;
 
       saveLocal();
       renderAll();
-      setSyncText((state.lang === "hi" ? "क्लाउड से सिंक हुआ: " : "Synced with Supabase: ") + code);
+      setSyncText((isHi ? "क्लाउड से सिंक हुआ: " : "Synced with Supabase: ") + cleanCode);
     } catch (e) {
-      setSyncText(state.lang === "hi" ? "क्लाउड से डेटा लोड नहीं हो सका" : "Could not load data from Supabase");
+      setSyncText(isHi ? "क्लाउड से डेटा लोड नहीं हो सका" : "Could not load data from Supabase");
     }
   }
 
   function findMatchingStudents() {
     const isHi = state.lang === "hi";
+    if (!state.schoolCode || !state.schoolInfo) {
+      setSchoolVerifyAlert(
+        isHi
+          ? "पहले ऊपर State, PIN Code, School Name और School Code सत्यापित करें।"
+          : "Please verify State, PIN Code, School Name, and School Code first."
+      );
+      return;
+    }
+
     const clsVal = document.getElementById("mClass").value;
     const nVal = document.getElementById("mStuName").value.trim().toLowerCase();
     const moVal = document.getElementById("mMother").value.trim().toLowerCase();
@@ -1098,11 +1289,11 @@
     document.getElementById("langToggleBtn").textContent = "हिन्दी / English";
     document.getElementById("btnRefreshTop").textContent = isHi ? "ताज़ा करें" : "Refresh";
 
-    document.getElementById("inpState").placeholder = isHi ? "राज्य" : "State";
+    document.getElementById("inpState").placeholder = isHi ? "राज्य *" : "State *";
     document.getElementById("inpDistrict").placeholder = isHi ? "जनपद / जिला" : "District";
-    document.getElementById("inpPin").placeholder = isHi ? "पिन कोड" : "PIN Code";
-    document.getElementById("inpSchoolName").placeholder = isHi ? "विद्यालय का नाम" : "School Name";
-    document.getElementById("inpSchoolCode").placeholder = isHi ? "विद्यालय कोड" : "School Code";
+    document.getElementById("inpPin").placeholder = isHi ? "पिन कोड *" : "PIN Code *";
+    document.getElementById("inpSchoolName").placeholder = isHi ? "विद्यालय का नाम *" : "School Name *";
+    document.getElementById("inpSchoolCode").placeholder = isHi ? "विद्यालय कोड *" : "School Code *";
     document.getElementById("btnLoadSchool").textContent = isHi ? "विद्यालय लोड करें" : "Load School";
     document.getElementById("btnAddSchoolList").textContent = isHi ? "+ विद्यालय जोड़ें" : "+ Add to School";
     document.getElementById("btnHideSchool").textContent = isHi ? "छिपाएँ" : "Hide";
@@ -1177,10 +1368,16 @@
   loadLocal();
   if (state.schoolCode) {
     document.getElementById("inpSchoolCode").value = state.schoolCode;
+    if (state.verifiedCreds) {
+      document.getElementById("inpState").value = state.verifiedCreds.state || "";
+      document.getElementById("inpDistrict").value = state.verifiedCreds.dist || "";
+      document.getElementById("inpPin").value = state.verifiedCreds.pin || "";
+      document.getElementById("inpSchoolName").value = state.verifiedCreds.name || "";
+    }
   }
   renderAll();
   if (state.schoolCode) {
-    loadSchoolData();
+    fetchVerifiedSchoolRecords(state.schoolCode, true);
   }
 </script>
 </body>

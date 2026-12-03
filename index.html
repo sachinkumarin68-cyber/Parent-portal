@@ -590,8 +590,40 @@
 
   function calcStudentFee(st) {
     const mFee = Number(st.monthlyFee || 0);
-    const tFee = st.hasTransport ? Number(st.transportFee || 0) : 0;
-    const perMonth = mFee + tFee;
+    const tFee = Number(st.transportFee || 0);
+    const isTransOn = (yrNum, mIdx) => {
+      if (!st.hasTransport && !Array.isArray(st.transportPeriods)) return false;
+      const key = `${yrNum}-${String(mIdx + 1).padStart(2, "0")}`;
+      if (!Array.isArray(st.transportPeriods) || !st.transportPeriods.length) return Boolean(st.hasTransport);
+      return st.transportPeriods.some(p => p && String(p.start || "") <= key && (!p.end || String(p.end) >= key));
+    };
+    const rateForMo = (periods, yrNum, mIdx, fallbackAmt, fallbackStartYM) => {
+      if (!Array.isArray(periods) || !periods.length) return Math.max(0, Number(fallbackAmt || 0));
+      const list = periods
+        .filter(p => p && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.from || "")))
+        .map(p => ({ from: String(p.from), to: p.to ? String(p.to) : null, amount: Math.max(0, Number(p.amount || 0)) }))
+        .sort((a, b) => a.from.localeCompare(b.from));
+      if (!list.length) return Math.max(0, Number(fallbackAmt || 0));
+      const ym = `${Number(yrNum)}-${String(Number(mIdx) + 1).padStart(2, "0")}`;
+      const matched = list.find(p => p.from <= ym && (!p.to || p.to >= ym));
+      if (matched) return Number(matched.amount || 0);
+      const prior = list.filter(p => p.from <= ym);
+      return prior.length ? Number(prior[prior.length - 1].amount || 0) : 0;
+    };
+    const chargeForMo = (srcSt, yrNum, mIdx) => {
+      const admYM = String(srcSt.admDate || "").slice(0, 7);
+      const startYM = /^\d{4}-(0[1-9]|1[0-2])$/.test(admYM) ? admYM : `${Number(yrNum)}-01`;
+      const mr = rateForMo(srcSt.monthlyFeePeriods, yrNum, mIdx, srcSt.monthlyFee, startYM);
+      const tr = rateForMo(srcSt.transportFeePeriods, yrNum, mIdx, srcSt.transportFee, startYM);
+      const activeT = Array.isArray(srcSt.transportPeriods) && srcSt.transportPeriods.length
+        ? srcSt.transportPeriods.some(p => {
+            const k = `${yrNum}-${String(mIdx + 1).padStart(2, "0")}`;
+            return p && String(p.start || "") <= k && (!p.end || String(p.end) >= k);
+          })
+        : Boolean(srcSt.hasTransport);
+      return mr + (activeT ? tr : 0);
+    };
+    const perMonth = chargeForMo(st, Number(state.calYear), Number(state.calMonth));
     const selYr = Number(state.calYear);
     const startMo = getAdmissionMonthIndexForYear(st, selYr);
     const maxDueMo = getMaxBillableMonthIndexForYear(selYr, Number(state.calMonth));
@@ -602,10 +634,11 @@
 
     for (let i = 0; i < 12; i++) {
       const p = Number(st.months?.[i]?.paid || 0);
+      const moCharge = chargeForMo(st, selYr, i);
       monthPaid += p;
-      const isDueMonth = (i >= startMo) && (i <= maxDueMo) && (perMonth > 0) && (p < perMonth);
+      const isDueMonth = (i >= startMo) && (i <= maxDueMo) && (moCharge > 0) && (p < moCharge);
       if (isDueMonth) {
-        monthDue += (perMonth - p);
+        monthDue += (moCharge - p);
         dueMonthsCount++;
       }
     }
@@ -614,7 +647,7 @@
     let prevYearMonthsCount = 0;
     let prevYearPaid = 0;
     const admYM = parseYearMonthFromDateStr(st.admDate);
-    if (admYM && perMonth > 0) {
+    if (admYM) {
       const startTotalMo = admYM.yr * 12 + admYM.mo;
       const endPrevTotalMo = selYr * 12 - 1;
       for (let tMo = startTotalMo; tMo <= endPrevTotalMo; tMo++) {
@@ -623,9 +656,10 @@
         const maxMInY = getMaxBillableMonthIndexForYear(y, 11);
         if (m <= maxMInY) {
           const paidAmt = getParPaidForYearMonth(st, String(y), m);
+          const moCharge = chargeForMo(st, y, m);
           prevYearPaid += paidAmt;
-          if (paidAmt < perMonth) {
-            prevYearDue += (perMonth - paidAmt);
+          if (moCharge > 0 && paidAmt < moCharge) {
+            prevYearDue += (moCharge - paidAmt);
             prevYearMonthsCount++;
           }
         }
@@ -667,9 +701,10 @@
         const mRaw = srcObj.months?.[mIdx] || { paid: 0, date: "" };
         const pVal = Number(mRaw.paid || 0);
         const dtVal = mRaw.date || "";
+        const mCharge = chargeForMo(srcObj, yLoop, mIdx);
         yMonthPaid += pVal;
-        const isDueM = (mIdx >= yStartMo) && (mIdx <= yMaxMo) && (yPerMo > 0) && (pVal < yPerMo);
-        const dAmt = isDueM ? (yPerMo - pVal) : 0;
+        const isDueM = (mIdx >= yStartMo) && (mIdx <= yMaxMo) && (mCharge > 0) && (pVal < mCharge);
+        const dAmt = isDueM ? (mCharge - pVal) : 0;
         if (isDueM) {
           yMonthDue += dAmt;
           yDueMoCnt++;
@@ -680,7 +715,7 @@
           date: dtVal,
           isDue: isDueM,
           dueAmt: dAmt,
-          perMonth: yPerMo
+          perMonth: mCharge
         });
       }
 
@@ -828,6 +863,16 @@
       }
 
       setSchoolVerifyAlert("");
+      const prevSchoolCode = String(state.schoolCode || "").trim().toUpperCase();
+      if (prevSchoolCode && prevSchoolCode !== dbCode) {
+        state.selectedStudentIds = [];
+        state.expandedStudentIds = [];
+        state.activeStudentYearMap = {};
+        state.readNoticeIds = [];
+        state.students = [];
+        state.yearMap = {};
+        state.notices = [];
+      }
       state.schoolCode = dbCode;
       state.verifiedCreds = {
         state: inState,
@@ -868,6 +913,26 @@
       return;
     }
     await fetchVerifiedSchoolRecords(state.schoolCode, true);
+  }
+
+  async function fetchAllParentSchoolRows(tableName, cleanCode, pageSize = 1000) {
+    const all = [];
+    let from = 0;
+    while (true) {
+      const to = from + pageSize - 1;
+      const { data, error } = await sbClient
+        .from(tableName)
+        .select("*")
+        .eq("school_code", cleanCode)
+        .order("id", { ascending: true })
+        .range(from, to);
+      if (error) throw error;
+      const page = data || [];
+      all.push(...page);
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+    return all;
   }
 
   async function fetchVerifiedSchoolRecords(code, checkRowExists) {
@@ -914,9 +979,9 @@
       state.isBlocked = false;
       state.schoolInfo = sch;
 
-      const [{ data: stuRows }, { data: notRows }] = await Promise.all([
-        sbClient.from("students").select("*").eq("school_code", cleanCode),
-        sbClient.from("notices").select("*").eq("school_code", cleanCode)
+      const [stuRows, notRows] = await Promise.all([
+        fetchAllParentSchoolRows("students", cleanCode),
+        fetchAllParentSchoolRows("notices", cleanCode)
       ]);
 
       const ym = {};
@@ -946,6 +1011,11 @@
       const validStuIds = new Set((state.students || []).map(s => s.id));
       state.selectedStudentIds = (state.selectedStudentIds || []).filter(id => validStuIds.has(id));
       state.expandedStudentIds = (state.expandedStudentIds || []).filter(id => validStuIds.has(id));
+      if (state.activeStudentYearMap && typeof state.activeStudentYearMap === "object") {
+        Object.keys(state.activeStudentYearMap).forEach(k => {
+          if (!validStuIds.has(k)) delete state.activeStudentYearMap[k];
+        });
+      }
 
       state.notices = (notRows || [])
         .map(r => ({

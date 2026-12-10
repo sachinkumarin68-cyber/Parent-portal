@@ -494,7 +494,16 @@
     });
   }
 
+  function getParentPersistableState(source = state) {
+    const safe = { ...source, parentAccessToken: "" };
+    if (safe.verifiedCreds && typeof safe.verifiedCreds === "object") {
+      safe.verifiedCreds = { ...safe.verifiedCreds, accessToken: "", verifiedAt: 0 };
+    }
+    return safe;
+  }
+
   async function writeParentIdbSnapshot(snap) {
+    snap = getParentPersistableState(snap);
     const db = await openParentPortalIdb();
     if (!db) return false;
     return new Promise((resolve) => {
@@ -540,11 +549,11 @@
 
   function writeParentLocalFallback() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(getParentPersistableState(state)));
       return true;
     } catch (e) {
       try {
-        const lite = { ...state, students: [], yearMap: {}, _idbBacked: true };
+        const lite = { ...getParentPersistableState(state), students: [], yearMap: {}, _idbBacked: true };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
         return true;
       } catch (e2) {
@@ -560,7 +569,7 @@
     invalidateParentFeeCache();
     const persistNow = () => {
       try {
-        writeParentIdbSnapshot({ ...state, savedAtMs: Date.now() }).then((ok) => {
+        writeParentIdbSnapshot({ ...getParentPersistableState(state), savedAtMs: Date.now() }).then((ok) => {
           if (ok) state._idbBacked = true;
         });
       } catch (e) {}
@@ -580,10 +589,19 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       applyParentLoadedObject(JSON.parse(raw));
+      if (state.verifiedCreds && typeof state.verifiedCreds === "object") {
+        state.verifiedCreds = { ...state.verifiedCreds, accessToken: "", verifiedAt: 0 };
+      }
+      state.parentAccessToken = "";
     } catch (e) {}
   }
 
   async function hydrateParentFromIdb() {
+    // Never restore cached student names, fee records, or notices before a fresh
+    // school verification in this page session. Parent access tokens are short-lived.
+    if (state.schoolCode && (!state.verifiedCreds?.accessToken || !state.verifiedCreds?.verifiedAt || Date.now() - Number(state.verifiedCreds.verifiedAt) > 25 * 60 * 1000)) {
+      return false;
+    }
     const idbData = await readParentIdbSnapshot();
     if (!idbData || typeof idbData !== "object") return false;
     const localYearCount = Object.keys(state.yearMap || {}).length;
@@ -680,9 +698,9 @@
       return;
     }
 
-    const logo = state.schoolInfo?.school_data?.logoUrl || "";
+    const logo = safeImageSrc(state.schoolInfo?.school_data?.logoUrl || "");
     const logoTag = logo
-      ? `<img src="${logo}" alt="Logo" style="width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px;border:1px solid #cbd5e1;">`
+      ? `<img src="${safeEscHtml(logo)}" alt="Logo" style="width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px;border:1px solid #cbd5e1;">`
       : "";
 
     const prevDisabled = idx <= 0 ? "disabled style='opacity:0.45;'" : "";
@@ -743,9 +761,9 @@
     const el = document.getElementById("savedSchoolsList");
     el.innerHTML = (state.savedSchools || []).map(item => {
       const c = typeof item === "string" ? item : (item?.code || "");
-      const nm = (typeof item === "object" && item?.name) ? ` (${item.name})` : "";
+      const nm = (typeof item === "object" && item?.name) ? ` (${safeEscHtml(item.name)})` : "";
       if (!c) return "";
-      return `<button type="button" class="sch-chip ${c === state.schoolCode ? "active" : ""}" onclick="selectSavedSchool('${c}')">${c}${nm}</button>`;
+      return `<button type="button" class="sch-chip ${c === state.schoolCode ? "active" : ""}" onclick="selectSavedSchool(${safeJsArg(c)})">${safeEscHtml(c)}${nm}</button>`;
     }).join("");
   }
 
@@ -798,6 +816,17 @@
       '"': "&quot;",
       "'": "&#39;"
     }[ch]));
+  }
+
+  function safeJsArg(val) {
+    return safeEscHtml(JSON.stringify(String(val == null ? "" : val)));
+  }
+
+  function safeImageSrc(val) {
+    const raw = String(val || "").trim();
+    if (/^https:\/\/[^\s"'<>]+$/i.test(raw)) return raw;
+    if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/]+={0,2}$/i.test(raw)) return raw;
+    return "";
   }
 
   function resolveRateForYear(periods, yearNum, fallbackAmount) {
@@ -1546,7 +1575,7 @@
           <strong>${safeEscHtml(st.name)}</strong> (${safeEscHtml(st.cls)})
           <div style="font-size:11px;color:#475569;">${isHi ? "पिता" : "Father"}: ${safeEscHtml(st.father || "-")} | ${isHi ? "माता" : "Mother"}: ${safeEscHtml(st.mother || "-")} | ${isHi ? "जन्म तिथि" : "DOB"}: ${safeEscHtml(st.dob || "-")}</div>
         </div>
-        <button type="button" class="btn ${alreadySaved ? "b-gray" : "b-green"}" style="padding:5px 11px;font-size:11px;" onclick="saveStudentToHome('${st.id}')">
+        <button type="button" class="btn ${alreadySaved ? "b-gray" : "b-green"}" style="padding:5px 11px;font-size:11px;" onclick="saveStudentToHome(${safeJsArg(st.id)})">
           ${alreadySaved ? (isHi ? "सेव है" : "Saved") : (isHi ? "सेव करें" : "Save")}
         </button>
       </div>`;
@@ -1729,7 +1758,7 @@
             const isSel = activeYb && yb.year === activeYb.year;
             const hasD = yb.totalDue > 0;
             const dueLbl = hasD ? ` (₹${yb.totalDue.toLocaleString()})` : "";
-            return `<button type="button" class="yr-due-btn ${hasD ? "has-due" : ""} ${isSel ? "active" : ""}" onclick="selectStudentInspectYear('${st.id}', ${yb.year})">${getAcademicSessionLabel(yb.year)}${dueLbl}</button>`;
+            return `<button type="button" class="yr-due-btn ${hasD ? "has-due" : ""} ${isSel ? "active" : ""}" onclick="selectStudentInspectYear(${safeJsArg(st.id)}, ${yb.year})">${getAcademicSessionLabel(yb.year)}${dueLbl}</button>`;
           }).join("")}
         </div>
       ` : "";
@@ -1737,7 +1766,7 @@
       const mergedDueStripHtml = `
         <div class="merged-due-strip">
           <div class="merged-due-cols">
-            <div class="due-half-box" onclick="jumpStudentToPreviousPendingYear('${st.id}')" title="${isHi ? "पिछले वर्षों को खोलें" : "Tap to open previous years"}">
+            <div class="due-half-box" onclick="jumpStudentToPreviousPendingYear(${safeJsArg(st.id)})" title="${isHi ? "पिछले वर्षों को खोलें" : "Tap to open previous years"}">
               <div class="due-half-title">
                 <span>${isHi ? "पिछला बकाया (Previous)" : "Previous Year Due"}</span>
                 <strong style="color:${f.prevYearDue > 0 ? "#dc2626" : "#15803d"};">₹${f.prevYearDue.toLocaleString()}</strong>
@@ -1752,7 +1781,7 @@
               </div>
             </div>
 
-            <div class="due-half-box" onclick="selectStudentInspectYear('${st.id}', ${Number(state.calYear)})" title="${isHi ? "वर्तमान वर्ष पर जाएँ" : "Tap for current year"}">
+            <div class="due-half-box" onclick="selectStudentInspectYear(${safeJsArg(st.id)}, ${Number(state.calYear)})" title="${isHi ? "वर्तमान वर्ष पर जाएँ" : "Tap for current year"}">
               <div class="due-half-title">
                 <span>${isHi ? `वर्तमान (${getAcademicSessionLabel(state.calYear)})` : `Current (${getAcademicSessionLabel(state.calYear)})`}</span>
                 <strong style="color:${f.currentDue > 0 ? "#dc2626" : "#15803d"};">₹${f.currentDue.toLocaleString()}</strong>
@@ -1815,7 +1844,7 @@
       const initialLetter = (String(st.name || "S").trim().charAt(0) || "S").toUpperCase();
 
       return `<div class="stu-strip-card">
-        <div class="stu-strip-bar" onclick="toggleStudentDrawer('${st.id}')">
+        <div class="stu-strip-bar" onclick="toggleStudentDrawer(${safeJsArg(st.id)})">
           <div class="stu-front-grid">
             <div class="stu-front-left">
               <div class="stu-front-badge">${safeEscHtml(initialLetter)}</div>
@@ -1843,7 +1872,7 @@
             </div>
             <div class="stu-card-actions">
               <span class="arrow-ind">${isExpanded ? "▲" : "▼"}</span>
-              <button type="button" class="strip-rm-btn" title="${isHi ? "हटाने से पहले पुष्टि करें" : "Confirm before removing"}" onclick="removeStudentCard(event, '${st.id}')">✕</button>
+              <button type="button" class="strip-rm-btn" title="${isHi ? "हटाने से पहले पुष्टि करें" : "Confirm before removing"}" onclick="removeStudentCard(event, ${safeJsArg(st.id)})">✕</button>
             </div>
           </div>
         </div>
@@ -1884,7 +1913,7 @@
       const isUnread = !state.readNoticeIds.includes(n.id);
       const rawMsg = String(n.msg || "");
       const preview = rawMsg.length > 90 ? rawMsg.slice(0, 90) + "..." : rawMsg;
-      return `<div class="notice-box ${isUnread ? "unread" : "read"}" onclick="openFullScreenNotice('${n.id}')">
+      return `<div class="notice-box ${isUnread ? "unread" : "read"}" onclick="openFullScreenNotice(${safeJsArg(n.id)})">
         <div class="notice-title-row">
           <div>
             <strong>${safeEscHtml(n.title || (isHi ? "सूचना" : "Notice"))}</strong>
@@ -2038,13 +2067,29 @@
 
   loadLocal();
   if (state.schoolCode) {
-    document.getElementById("inpSchoolCode").value = state.schoolCode;
+    // Keep only the saved school verification details so the portal can silently
+    // re-verify. Do not display old student/fee data from localStorage or IndexedDB.
+    state.students = [];
+    state.yearMap = {};
+    state.parentRecordsById = {};
+    state.parentNotices = [];
+    state.parentNoticesHasMore = false;
+    state.notices = [];
+    state.selectedStudentIds = [];
+    state.expandedStudentIds = [];
+    state.activeStudentYearMap = {};
+    state.readNoticeIds = [];
+    state.schoolInfo = null;
+    state.isBlocked = false;
+    state.schoolBoxOpen = true;
     if (state.verifiedCreds) {
+      state.verifiedCreds = { ...state.verifiedCreds, accessToken: "", verifiedAt: 0 };
       document.getElementById("inpState").value = state.verifiedCreds.state || "";
       document.getElementById("inpDistrict").value = state.verifiedCreds.dist || "";
       document.getElementById("inpPin").value = state.verifiedCreds.pin || "";
       document.getElementById("inpSchoolName").value = state.verifiedCreds.name || "";
     }
+    document.getElementById("inpSchoolCode").value = state.schoolCode;
   }
   window.addEventListener("pagehide", () => { saveLocal(true); });
   window.addEventListener("beforeunload", () => { saveLocal(true); });

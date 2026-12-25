@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Parent &amp; Student Portal (Updated)</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
   body { background: #f1f5f9; color: #0f172a; padding-bottom: 75px; }
@@ -102,6 +102,65 @@
   .arrow-ind { font-size: 11px; font-weight: 800; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 7px; }
   .strip-rm-btn { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 6px; padding: 3px 7px; font-size: 10.5px; font-weight: 800; line-height: 1.1; cursor: pointer; }
 
+  /* Parent student cards follow the clean Principal V22 card/expand pattern. */
+  #selectedStudentsArea{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:8px 0 10px;align-items:start}
+  .parent-stu-card{background:#fff;border:1.5px solid #b8c9dc;border-radius:12px;margin:0;overflow:hidden;box-shadow:0 3px 10px rgba(30,55,80,.10);min-width:0}
+  .parent-stu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 11px 3px}
+  .parent-stu-identity{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+  .parent-stu-roll{width:30px;height:30px;flex:0 0 30px;border-radius:8px;background:#eaf1f8;border:1px solid #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:850;color:#173653}
+  .parent-stu-namebox{display:grid;gap:2px;min-width:0}
+  .parent-stu-namebox strong{font-size:14px;font-weight:850;color:#142b45;overflow-wrap:anywhere}
+  .parent-stu-namebox small{font-size:10px;color:#475569;line-height:1.35;overflow-wrap:anywhere}
+  .parent-stu-pending{font-size:9px;font-weight:800;color:#8a5a00;background:#fff7df;border:1px solid #ead49a;border-radius:6px;padding:3px 5px;white-space:nowrap}
+  .parent-stu-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 11px 10px}
+  .parent-stu-metrics>div,.parent-stu-metrics>button{min-width:0;padding:7px 6px;border:1px solid #cbd5e1;border-radius:7px;background:#f1f5f9;text-align:left;box-sizing:border-box}
+  .parent-stu-metrics small{display:block;font-size:9px;color:#475569;font-weight:700}
+  .parent-stu-metrics strong{display:block;margin-top:3px;font-size:12px;color:#172b43;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .parent-stu-metrics .parent-stu-total{cursor:pointer;background:#fff0f0;border-color:#e7bcbc;color:#a52f36}
+  .parent-stu-metrics .parent-stu-total.clear{background:#e5f6eb;border-color:#a8d8b8;color:#17683d}
+  .parent-stu-metrics .parent-stu-total strong{color:inherit}
+  .parent-stu-total strong span{float:right;font-size:16px;line-height:12px}
+  .parent-stu-status{margin:6px 0;padding:5px 8px;border-radius:6px;background:#edf5ff;color:#245b91;font-size:10px;font-weight:800}
+  .parent-stu-status.warning{background:#fff7e6;color:#946200}
+  .parent-remove-student{margin-top:8px;border:1px solid #e7bcbc;background:#fff0f0;color:#a52f36;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:800}
+  @media(max-width:900px){#selectedStudentsArea{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:520px){#selectedStudentsArea{grid-template-columns:1fr;gap:7px}.parent-stu-head{padding:8px 8px 2px}.parent-stu-namebox strong{font-size:13px}.parent-stu-namebox small{font-size:9px}.parent-stu-metrics{gap:4px;padding:6px 8px 8px}.parent-stu-metrics>div,.parent-stu-metrics>button{padding:6px 4px}.parent-stu-metrics small{font-size:8px}.parent-stu-metrics strong{font-size:10px}}
+
+
+  /* Parent portal compact finance dashboard inspired by approved reference UI */
+  .parent-due-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 10px 9px}
+  .parent-due-card{min-width:0;background:#fff;border:1px solid #d7dee8;border-radius:11px;padding:9px 10px;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .parent-due-card:focus{outline:2px solid #93c5fd;outline-offset:1px}
+  .parent-due-card-title{font-size:10px;letter-spacing:.25px;font-weight:850;color:#1d4ed8;margin-bottom:4px}
+  .parent-due-amount{font-size:18px;line-height:1.2;font-weight:900;color:#dc2626;margin-bottom:5px;white-space:nowrap}
+  .parent-due-line{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;color:#475569;font-weight:700;padding:3px 0}
+  .parent-due-line strong{color:#172b43;font-size:10px;white-space:nowrap}
+  .parent-exam-line{background:#ffedd5;border-radius:6px;padding:4px 5px;color:#c2410c;margin-top:2px}
+  .parent-exam-line strong{color:#c2410c}
+  .parent-due-foot{border-top:1px solid #e2e8f0;margin-top:5px;padding-top:5px;color:#64748b;font-size:9px}
+  .parent-total-summary{margin:0 10px 10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:11px;padding:10px}
+  .parent-total-label{font-size:10px;font-weight:850;color:#1d4ed8;letter-spacing:.35px}
+  .parent-total-amount{font-size:19px;font-weight:900;color:#b91c1c;margin:4px 0 7px}
+  .parent-summary-chips{display:flex;flex-wrap:wrap;gap:5px}
+  .parent-summary-chip{font-size:9.5px;font-weight:750;padding:4px 7px;border-radius:999px;line-height:1.25}
+  .parent-summary-chip.blue{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8}
+  .parent-summary-chip.amber{background:#ffedd5;border:1px solid #fdba74;color:#c2410c}
+  .parent-summary-chip.neutral{background:#fff;border:1px solid #cbd5e1;color:#334155}
+  .parent-year-history{border:1px solid #d7dee8;border-radius:10px;background:#fff;overflow:hidden;margin:0 0 10px}
+  .parent-year-history-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:7px;background:#f8fafc}
+  .parent-current-year-btn{border:1px solid #93c5fd;border-radius:8px;background:#eff6ff;color:#1d4ed8;padding:9px 6px;font-size:11px;font-weight:900;cursor:pointer}
+  .parent-view-years{width:100%;border:1px solid #dbe3ef;border-radius:8px;background:#fff;color:#1d4ed8;padding:9px 6px;font-size:12px;font-weight:850;cursor:pointer}
+  .parent-view-years span{margin-left:4px}
+  .parent-year-history-panel{padding:9px;border-top:1px solid #e2e8f0}
+  .parent-year-search{width:100%;border:1px solid #cbd5e1;border-radius:7px;padding:8px 9px;font-size:12px;margin-bottom:8px;box-sizing:border-box}
+  .parent-year-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .parent-year-option{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155;font-size:10px;font-weight:800;cursor:pointer}
+  .parent-year-option.has-due{background:#fef2f2;border-color:#fca5a5;color:#dc2626}
+  .parent-year-option.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+  .parent-year-option strong{font-size:10px;white-space:nowrap}
+  .parent-no-years{font-size:10px;color:#64748b;padding:5px}
+  @media(max-width:360px){.parent-due-grid{gap:5px;padding-left:8px;padding-right:8px}.parent-due-card{padding:8px 7px}.parent-due-amount{font-size:16px}.parent-due-line{font-size:9px}.parent-due-line strong{font-size:9px}.parent-total-amount{font-size:17px}}
+
   /* Compact Expanded Drawer */
   .stu-detail-drawer { border-top: 1px solid #cbd5e1; padding: 11px 12px; background: #f8fafc; }
   .drawer-sec-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 11px; overflow: hidden; margin-bottom: 9px; }
@@ -119,7 +178,7 @@
   /* Merged Previous + Current Due Strip (No Annual Card) */
   .merged-due-strip { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 11px; margin-bottom: 9px; }
   .merged-due-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  @media (max-width: 480px) { .merged-due-cols { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { .merged-due-cols { grid-template-columns: repeat(2,minmax(0,1fr)); } }
   .due-half-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 9px; cursor: pointer; }
   .due-half-box:hover { background: #f1f5f9; }
   .due-half-title { font-size: 10.5px; font-weight: 800; color: #1e3a8a; margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center; }
@@ -136,7 +195,8 @@
   .yr-due-btn.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
   .yr-due-btn.has-due.active { background: #dc2626; color: #fff; border-color: #dc2626; }
 
-  .month-grid-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .month-grid-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  @media(max-width:520px){.month-grid-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .month-mini-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 6px; text-align: center; font-size: 10.5px; }
   .month-mini-box.m-paid { background: #f0fdf4; border-color: #86efac; }
   .month-mini-box.m-due { background: #fef2f2; border-color: #fca5a5; }
@@ -154,6 +214,7 @@
   .help-modal { position: fixed; right: 16px; bottom: 68px; z-index: 95; width: 290px; background: #fff; border: 1px solid #94a3b8; border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
   .help-link { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
   .hide { display: none; }
+  .parent-history-warning{margin-top:8px;padding:9px 11px;border:1px solid #f59e0b;border-radius:9px;background:#fffbeb;color:#92400e;font-size:11px;line-height:1.45;font-weight:600;}
 </style>
 </head>
 <body>
@@ -273,8 +334,19 @@
 <script>
   const SUPABASE_URL = "https://uaogdjzazgtpujfhmweh.supabase.co";
   const SUPABASE_KEY = "sb_publishable_C3_KBdmox0LM_lgRxp_EAA__j8x3lHW";
+  // Parent Portal is a public, four-point school-verification flow.
+  // Do not restore a previously signed-in Supabase session from this browser:
+  // parent_verify_school is intentionally executable by anon, not authenticated.
+  // Disabling session persistence keeps requests on the public publishable-key role
+  // and does not affect this portal's own school/parent session data handling.
   const sbClient = (window.supabase && SUPABASE_URL && SUPABASE_KEY)
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false
+        }
+      })
     : null;
 
   const STORAGE_KEY = "parent_portal_final_v10_updated";
@@ -288,9 +360,19 @@
   // Parent calendar follows the exact academic-session metadata saved by Principal Portal.
   // Payment dates remain real Gregorian dates; only session-year/month indexing changes.
   function getAcademicStartMonth() {
-    const raw = state?.schoolInfo?.school_data?.academicStartMonth;
+    // Principal Portal stores this setting in school_data. Accept the same
+    // value if the verification RPC also exposes it at the top level.
+    const raw = state?.schoolInfo?.school_data?.academicStartMonth ??
+      state?.schoolInfo?.academicStartMonth;
     const n = Number(raw);
     return raw !== null && raw !== undefined && raw !== "" && Number.isInteger(n) && n >= 0 && n <= 11 ? n : 0;
+  }
+  function getCurrentAcademicSessionYear() {
+    // After school verification, the server's India date is authoritative.
+    // The device date is used only before verification / when no valid server
+    // date is available, matching fee cut-off and calendar reset behavior.
+    const now = getParentTrustedDate();
+    return getAcademicSessionForDate(now.getFullYear(), now.getMonth()).year;
   }
   function isValidAcademicMonth(value) {
     if (value === null || value === undefined || value === "") return false;
@@ -342,11 +424,14 @@
       selDate: tStr,
       schoolCode: "",
       verifiedCreds: null,
+      parentServerToday: "",
       schoolBoxOpen: true,
       savedSchools: [],
       selectedStudentIds: [],
       expandedStudentIds: [],
       activeStudentYearMap: {},
+      yearHistoryOpenIds: [],
+      parentLookupProfiles: {},
       readNoticeIds: [],
       noticesOpen: false,
       isBlocked: false,
@@ -420,7 +505,7 @@
   }
 
   function resetDateToToday() {
-    const tStr = getTodayStr();
+    const tStr = getTrustedTodayStr();
     const parts = tStr.split("-");
     state.selDate = tStr;
     setAcademicSelectionFromDate(tStr);
@@ -495,10 +580,29 @@
   }
 
   function getParentPersistableState(source = state) {
-    const safe = { ...source, parentAccessToken: "" };
+    // Persist only the public school locator and saved-child lookup profiles.
+    // Fee ledgers, notices and access tokens are always fetched afresh from Supabase.
+    // The postal PIN is a public geographic PIN code, not a school password.
+    const safe = {
+      ...source,
+      parentAccessToken: "",
+      students: [],
+      yearMap: {},
+      parentRecordsById: {},
+      parentNotices: [],
+      notices: [],
+      selectedStudentIds: Array.isArray(source.selectedStudentIds) ? [...source.selectedStudentIds] : [],
+      expandedStudentIds: Array.isArray(source.expandedStudentIds) ? [...source.expandedStudentIds] : [],
+      activeStudentYearMap: { ...(source.activeStudentYearMap || {}) },
+      yearHistoryOpenIds: Array.isArray(source.yearHistoryOpenIds) ? [...source.yearHistoryOpenIds] : [],
+      parentLookupProfiles: { ...(source.parentLookupProfiles || {}) },
+      schoolInfo: null,
+      isBlocked: false
+    };
     if (safe.verifiedCreds && typeof safe.verifiedCreds === "object") {
-      safe.verifiedCreds = { ...safe.verifiedCreds, accessToken: "", verifiedAt: 0 };
+      safe.verifiedCreds = { ...safe.verifiedCreds, pin: String(safe.verifiedCreds.pin || ""), accessToken: "", verifiedAt: 0 };
     }
+    safe.savedSchools = (Array.isArray(safe.savedSchools) ? safe.savedSchools : []).map(item => item && typeof item === "object" ? { ...item } : item);
     return safe;
   }
 
@@ -542,6 +646,8 @@
       savedSchools: Array.isArray(p.savedSchools) ? p.savedSchools : [],
       selectedStudentIds: Array.isArray(p.selectedStudentIds) ? p.selectedStudentIds : [],
       expandedStudentIds: Array.isArray(p.expandedStudentIds) ? p.expandedStudentIds : [],
+      yearHistoryOpenIds: Array.isArray(p.yearHistoryOpenIds) ? p.yearHistoryOpenIds : [],
+      parentLookupProfiles: (p.parentLookupProfiles && typeof p.parentLookupProfiles === "object") ? p.parentLookupProfiles : {},
       readNoticeIds: Array.isArray(p.readNoticeIds) ? p.readNoticeIds : [],
       yearMap: (p.yearMap && typeof p.yearMap === "object") ? p.yearMap : {}
     };
@@ -588,26 +694,24 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
-      applyParentLoadedObject(JSON.parse(raw));
-      if (state.verifiedCreds && typeof state.verifiedCreds === "object") {
-        state.verifiedCreds = { ...state.verifiedCreds, accessToken: "", verifiedAt: 0 };
-      }
+      const loaded = JSON.parse(raw);
+      applyParentLoadedObject(getParentPersistableState(loaded));
       state.parentAccessToken = "";
+      writeParentLocalFallback();
     } catch (e) {}
   }
 
   async function hydrateParentFromIdb() {
     // Never restore cached student names, fee records, or notices before a fresh
     // school verification in this page session. Parent access tokens are short-lived.
-    if (state.schoolCode && (!state.verifiedCreds?.accessToken || !state.verifiedCreds?.verifiedAt || Date.now() - Number(state.verifiedCreds.verifiedAt) > 25 * 60 * 1000)) {
-      return false;
-    }
+    // IndexedDB is settings-only storage; old snapshots are sanitized before use.
     const idbData = await readParentIdbSnapshot();
     if (!idbData || typeof idbData !== "object") return false;
     const localYearCount = Object.keys(state.yearMap || {}).length;
     const idbYearCount = Object.keys(idbData.yearMap || {}).length;
     if (idbYearCount > localYearCount || state._idbBacked) {
-      applyParentLoadedObject(idbData);
+      applyParentLoadedObject(getParentPersistableState(idbData));
+      state.parentAccessToken = "";
       invalidateParentFeeCache();
       return true;
     }
@@ -740,10 +844,15 @@
     if (found && typeof found === "object") {
       document.getElementById("inpState").value = found.state || "";
       document.getElementById("inpDistrict").value = found.dist || "";
-      document.getElementById("inpPin").value = found.pin || "";
+      document.getElementById("inpPin").value = "";
       document.getElementById("inpSchoolName").value = found.name || "";
       document.getElementById("inpSchoolCode").value = found.code || cleanCode;
-      verifyAndLoadSchool(false);
+      state.schoolBoxOpen = true;
+      saveLocal();
+      renderSchoolBox();
+      setSchoolVerifyAlert(state.lang === "hi"
+        ? "विद्यालय का विवरण भर दिया गया है। जरूरत हो तो PIN Code जाँचकर Load School दबाएँ।"
+        : "School details restored. Check the PIN Code if needed, then tap Load School.");
     } else {
       document.getElementById("inpSchoolCode").value = cleanCode;
       state.schoolBoxOpen = true;
@@ -767,9 +876,9 @@
     }).join("");
   }
 
+  // resolveRateForMonth receives calendar year + calendar month index, like V22.
   function formatYearMonth(yrNum, mIdx) {
-    const info = getAcademicMonthInfo(yrNum, mIdx);
-    return `${info.year}-${String(info.month + 1).padStart(2, "0")}`;
+    return `${Number(yrNum)}-${String(Number(mIdx) + 1).padStart(2, "0")}`;
   }
 
   function normalizeRatePeriods(periods, fallbackAmount, fallbackStartYM) {
@@ -837,22 +946,80 @@
     return prior.length ? Number(prior[prior.length - 1].amount || 0) : 0;
   }
 
-  function getAdmissionMonthIndexForYear(st, yrNum) {
-    if (!st.admDate) return 0;
-    const parts = String(st.admDate).split("-");
-    if (parts.length >= 2) {
-      const adm = getAcademicSessionForDate(Number(parts[0]), Number(parts[1]) - 1);
-      if (Number(yrNum) < adm.year) return 12;
-      if (Number(yrNum) === adm.year) return adm.slot;
+  function getAcademicSessionStartYM(sessionYear) {
+    const info = getAcademicMonthInfo(Number(sessionYear), 0);
+    return `${info.year}-${String(info.month + 1).padStart(2, "0")}`;
+  }
+
+  // Keep admission-session fallback identical to Principal Portal V22.
+  function getStudentAdmissionSessionYear(st, fallbackYear = null) {
+    const raw = String(st?.admDate || "").trim();
+    const match = raw.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+    if (match) {
+      const year = Number(match[1]), month = Number(match[2]), day = match[3] ? Number(match[3]) : 1;
+      const validDate = month >= 1 && month <= 12 && day >= 1 && day <= new Date(year, month, 0).getDate();
+      if (validDate) return getAcademicSessionForDate(year, month - 1).year;
     }
-    return 0;
+    const explicitSession = Number(st?.admissionSessionYear);
+    if (Number.isInteger(explicitSession) && explicitSession >= 2000 && explicitSession <= 9998) return explicitSession;
+    const feeStartMonths = [
+      ...(Array.isArray(st?.monthlyFeePeriods) ? st.monthlyFeePeriods : []),
+      ...(Array.isArray(st?.transportFeePeriods) ? st.transportFeePeriods : [])
+    ].map(period => String(period?.from || "")).filter(value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value)).sort();
+    if (feeStartMonths.length) {
+      const first = feeStartMonths[0].split("-").map(Number);
+      return getAcademicSessionForDate(first[0], first[1] - 1).year;
+    }
+    const knownClassYears = Object.keys(st?.yearClasses || {}).map(Number)
+      .filter(y => Number.isInteger(y) && y >= 2000 && y <= 9998);
+    if (knownClassYears.length) return Math.min(...knownClassYears);
+    if (st?.id) {
+      const storedYears = Object.keys(state.yearMap || {}).map(Number)
+        .filter(y => Number.isInteger(y) && y >= 2000 && y <= 9998 &&
+          (state.yearMap[String(y)] || []).some(item => item && item.id === st.id))
+        .sort((a,b) => a-b);
+      if (storedYears.length) return storedYears[0];
+    }
+    const fallback = Number(fallbackYear);
+    return Number.isInteger(fallback) && fallback >= 2000 && fallback <= 9998 ? fallback : null;
+  }
+
+  function getAdmissionMonthIndexForYear(st, yrNum) {
+    const raw = String(st?.admDate || "").trim();
+    const match = raw.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+    if (!match) return 0;
+    const aYr = Number(match[1]), aMonth = Number(match[2]), aDay = match[3] ? Number(match[3]) : 1;
+    const validDate = aMonth >= 1 && aMonth <= 12 && aDay >= 1 && aDay <= new Date(aYr, aMonth, 0).getDate();
+    if (!validDate) return 0;
+    const admSession = getAcademicSessionForDate(aYr, aMonth - 1);
+    if (admSession.year < Number(yrNum)) return 0;
+    if (admSession.year > Number(yrNum)) return 12;
+    return admSession.slot;
+  }
+
+  function getParentTrustedDate() {
+    const raw = String(state?.parentServerToday || "").trim();
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) {
+      const y = Number(match[1]), m = Number(match[2]), d = Number(match[3]);
+      const parsed = new Date(y, m - 1, d);
+      if (parsed.getFullYear() === y && parsed.getMonth() === m - 1 && parsed.getDate() === d) return parsed;
+    }
+    return new Date();
+  }
+
+  function getTrustedTodayStr() {
+    const d = getParentTrustedDate();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   function getMaxBillableMonthIndexForYear(yrNum, moNum) {
-    const now = new Date();
+    const now = getParentTrustedDate();
     const current = getAcademicSessionForDate(now.getFullYear(), now.getMonth());
-    if (Number(yrNum) < current.year) return Math.min(Number(moNum), 11);
-    if (Number(yrNum) > current.year) return -1;
+    const sessionYear = Number(yrNum);
+    // A completed academic session is fully billable, regardless of selected month.
+    if (sessionYear < current.year) return 11;
+    if (sessionYear > current.year) return -1;
     return Math.min(Number(moNum), current.slot);
   }
 
@@ -886,6 +1053,9 @@
     const cached = _parentYearIndexCache;
     const yearKeys = Object.keys(ym);
     const cachedKeys = Object.keys(cached.lists || {});
+    // saveLocal/renderAll invalidate this cache after data mutations. Keep the
+    // hot lookup O(1); scanning every historical student on every fee lookup
+    // would make large school lists unnecessarily expensive.
     const unchanged = cached.ref === ym && yearKeys.length === cachedKeys.length &&
       yearKeys.every(yKey => cached.lists[yKey] &&
         cached.lists[yKey].list === ym[yKey] &&
@@ -951,18 +1121,19 @@
   }
 
   function isTransportActiveForMonth(st, yrNum, mIdx) {
-    if (!st.hasTransport && !Array.isArray(st.transportPeriods)) return false;
+    if (!(st.hasTransport || st.transport) && !Array.isArray(st.transportPeriods)) return false;
     const info = getAcademicMonthInfo(yrNum, mIdx);
     const key = `${info.year}-${String(info.month + 1).padStart(2, "0")}`;
-    if (!Array.isArray(st.transportPeriods) || !st.transportPeriods.length) return Boolean(st.hasTransport);
+    if (!Array.isArray(st.transportPeriods) || !st.transportPeriods.length) return Boolean(st.hasTransport || st.transport);
     return st.transportPeriods.some(p => p && String(p.start || "") <= key && (!p.end || String(p.end) >= key));
   }
 
   function getMonthlyChargeForMonth(st, yrNum, mIdx) {
     const info = getAcademicMonthInfo(yrNum, mIdx);
     const admYM = String(st.admDate || "").slice(0, 7);
+    const admissionSession = getStudentAdmissionSessionYear(st, Number(yrNum));
     const monthlyStartYM = /^\d{4}-(0[1-9]|1[0-2])$/.test(admYM)
-      ? admYM : `${info.year}-${String(info.month + 1).padStart(2, "0")}`;
+      ? admYM : getAcademicSessionStartYM(admissionSession == null ? Number(yrNum) : admissionSession);
     const monthlyRate = resolveRateForMonth(st.monthlyFeePeriods, info.year, info.month, st.monthlyFee, monthlyStartYM);
     const transportRate = resolveRateForMonth(st.transportFeePeriods, info.year, info.month, st.transportFee, monthlyStartYM);
     return monthlyRate + (isTransportActiveForMonth(st, yrNum, mIdx) ? transportRate : 0);
@@ -972,6 +1143,8 @@
   function invalidateParentFeeCache() {
     _parStuFeeCache.gen++;
     _parStuFeeCache.map = new WeakMap();
+    _parentYearIndexCache = { ref: null, map: {}, lists: {} };
+    _parCurStuMapCache = { ref: null, map: null };
   }
 
   function calcStudentFee(st) {
@@ -986,14 +1159,19 @@
 
   function calcStudentFeeUncached(st) {
     const curMonthInfo = getAcademicMonthInfo(Number(state.calYear), Number(state.calMonth));
-    const fallbackStartYM = String(st.admDate || "").slice(0, 7) || `${curMonthInfo.year}-${String(curMonthInfo.month+1).padStart(2,"0")}`;
+    const admissionSessionYear = getStudentAdmissionSessionYear(st, Number(state.calYear));
+    const fallbackStartYM = String(st.admDate || "").slice(0, 7) ||
+      getAcademicSessionStartYM(admissionSessionYear == null ? Number(state.calYear) : admissionSessionYear);
     const mFee = resolveRateForMonth(st.monthlyFeePeriods, curMonthInfo.year, curMonthInfo.month, st.monthlyFee, fallbackStartYM);
     const tFee = resolveRateForMonth(st.transportFeePeriods, curMonthInfo.year, curMonthInfo.month, st.transportFee, fallbackStartYM);
     const perMonth = getMonthlyChargeForMonth(st, Number(state.calYear), Number(state.calMonth));
     const selYr = Number(state.calYear);
     const selMo = Number(state.calMonth);
+    const declaredPassOutYear = Number(st?.passOutYear);
+    const hasPassOutYear = Boolean(st?.passOut) && Number.isInteger(declaredPassOutYear) && declaredPassOutYear >= 2000 && declaredPassOutYear <= 9998;
     const startMo = getAdmissionMonthIndexForYear(st, selYr);
-    const maxDueMo = getMaxBillableMonthIndexForYear(selYr, selMo);
+    const maxDueMo = hasPassOutYear && selYr > declaredPassOutYear
+      ? -1 : getMaxBillableMonthIndexForYear(selYr, selMo);
 
     let monthPaid = 0;
     let monthDue = 0;
@@ -1015,16 +1193,34 @@
     let prevYearExamDue = 0;
     let prevYearMonthsCount = 0;
     let prevYearPaid = 0;
+    const missingHistoryYears = [];
 
-    const admYM = parseYearMonthFromDateStr(st.admDate);
-    if (admYM) {
-      for (let y = admYM.yr; y < selYr; y++) {
+    const admRawParts = String(st.admDate || "").trim().match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+    const admYearPart = admRawParts ? Number(admRawParts[1]) : 0;
+    const admMonthPart = admRawParts ? Number(admRawParts[2]) : 0;
+    const admDayPart = admRawParts && admRawParts[3] ? Number(admRawParts[3]) : 1;
+    const hasValidAdmDate = Boolean(admRawParts && admMonthPart >= 1 && admMonthPart <= 12 && admDayPart >= 1 &&
+      admDayPart <= new Date(admYearPart, admMonthPart, 0).getDate());
+    const admYM = hasValidAdmDate ? parseYearMonthFromDateStr(st.admDate) : null;
+    if (admissionSessionYear !== null) {
+      const admSession = admYM ? { year: admYM.yr, slot: admYM.mo } : { year: admissionSessionYear, slot: 0 };
+      for (let y = admSession.year; y < selYr && (!hasPassOutYear || y <= declaredPassOutYear); y++) {
         const oldStudent = findStudentInYearMap(st, String(y));
+        // Match Principal Portal's School Left / withdrawn rule exactly:
+        // after the declared leaving session, do not carry this archived row
+        // forward as arrears in later academic sessions.
+        const schoolLeftFromYear = Number(oldStudent?.schoolLeftFromYear || 0);
+        if (oldStudent?.withdrawn && schoolLeftFromYear && selYr > schoolLeftFromYear) continue;
+        // Never reconstruct a missing historical ledger from the current row.
+        if (!oldStudent) {
+          missingHistoryYears.push(y);
+          continue;
+        }
         const lastDueSlot = getMaxBillableMonthIndexForYear(y, 11);
         for (let slot = 0; slot <= lastDueSlot; slot++) {
-          if (y === admYM.yr && slot < admYM.mo) continue;
-          const paidAmt = getParPaidForYearMonth(st, String(y), slot);
-          const charge = getMonthlyChargeForMonth(st, y, slot);
+          if (y === admSession.year && slot < admSession.slot) continue;
+          const paidAmt = Number(oldStudent.months?.[slot]?.paid || 0);
+          const charge = getMonthlyChargeForMonth(oldStudent, y, slot);
           prevYearPaid += paidAmt;
           if (charge > 0 && paidAmt < charge) {
             const arrear = charge - paidAmt;
@@ -1034,8 +1230,8 @@
           }
         }
         examKeys.forEach(ek => {
-          const setAmt = oldStudent ? getExamSet(oldStudent, ek, y) : getExamSet(st, ek, y);
-          const paidAmt = oldStudent ? getExamPaid(oldStudent, ek) : 0;
+          const setAmt = getExamSet(oldStudent, ek, y);
+          const paidAmt = getExamPaid(oldStudent, ek);
           const examArrear = Math.max(0, setAmt - paidAmt);
           prevYearExamDue += examArrear;
           prevYearDue += examArrear;
@@ -1057,9 +1253,10 @@
     const effEx2Set = relEx2 ? ex2Set : ex2Paid;
     const effEx3Set = relEx3 ? ex3Set : ex3Paid;
 
-    const ex1Due = relEx1 ? Math.max(0, ex1Set - ex1Paid) : 0;
-    const ex2Due = relEx2 ? Math.max(0, ex2Set - ex2Paid) : 0;
-    const ex3Due = relEx3 ? Math.max(0, ex3Set - ex3Paid) : 0;
+    const passOutSessionClosed = hasPassOutYear && selYr > declaredPassOutYear;
+    const ex1Due = !passOutSessionClosed && relEx1 ? Math.max(0, ex1Set - ex1Paid) : 0;
+    const ex2Due = !passOutSessionClosed && relEx2 ? Math.max(0, ex2Set - ex2Paid) : 0;
+    const ex3Due = !passOutSessionClosed && relEx3 ? Math.max(0, ex3Set - ex3Paid) : 0;
 
     const examSetTotal = effEx1Set + effEx2Set + effEx3Set;
     const examPaidTotal = ex1Paid + ex2Paid + ex3Paid;
@@ -1070,20 +1267,25 @@
     const monthAndYearDue = monthDue + prevYearDue;
     const dueTotal = prevYearDue + currentDue;
     const totalMonthsBadge = dueMonthsCount + prevYearMonthsCount;
-    const annualExpected = Array.from({ length: 12 }, (_, m) => (m >= startMo ? getMonthlyChargeForMonth(st, selYr, m) : 0)).reduce((a, b) => a + b, 0) + examSetTotal;
+    const annualExpected = passOutSessionClosed ? 0 : Array.from({ length: 12 }, (_, m) => (m >= startMo ? getMonthlyChargeForMonth(st, selYr, m) : 0)).reduce((a, b) => a + b, 0) + examSetTotal;
     const annualWithArrears = annualExpected + prevYearDue;
 
     const yearBreakdowns = [];
-    const today = new Date();
+    const today = getParentTrustedDate();
     const realCurYr = getAcademicSessionForDate(today.getFullYear(), today.getMonth()).year;
-    const maxInspectYr = Math.max(selYr, realCurYr);
-    const startYrLoop = admYM ? admYM.yr : selYr;
+    const maxInspectYrRaw = Math.max(selYr, realCurYr);
+    const maxInspectYr = hasPassOutYear ? Math.min(maxInspectYrRaw, declaredPassOutYear) : maxInspectYrRaw;
+    const startYrLoop = admissionSessionYear == null ? selYr : admissionSessionYear;
     for (let yLoop = startYrLoop; yLoop <= maxInspectYr; yLoop++) {
       const yStr = String(yLoop);
       const yRec = findStudentInYearMap(st, yStr);
-      const srcObj = (yLoop === selYr)
-        ? st
-        : (yRec || { ...st, months: [], examRecords: {} });
+      // Keep the detailed year history consistent with the total calculation:
+      // Principal excludes a withdrawn/School Left archive in later sessions.
+      const schoolLeftFromYear = Number(yRec?.schoolLeftFromYear || 0);
+      if (yLoop !== selYr && yRec?.withdrawn && schoolLeftFromYear && selYr > schoolLeftFromYear) continue;
+      // Do not fabricate a historical year from today's rates or student row.
+      if (yLoop !== selYr && !yRec) continue;
+      const srcObj = (yLoop === selYr) ? st : yRec;
       const yStartMo = getAdmissionMonthIndexForYear(srcObj, yLoop);
       const yMaxMo = (yLoop === selYr) ? maxDueMo : getMaxBillableMonthIndexForYear(yLoop, 11);
 
@@ -1181,7 +1383,8 @@
       ex1Set, ex1Paid, ex1Due,
       ex2Set, ex2Paid, ex2Due,
       ex3Set, ex3Paid, ex3Due,
-      yearBreakdowns
+      yearBreakdowns,
+      missingHistoryYears
     };
   }
 
@@ -1239,6 +1442,30 @@
         return;
       }
 
+      if (sch && sch.school_code && String(sch.status || "").toLowerCase() === "blocked") {
+        const blockedCode = String(sch.school_code).trim().toUpperCase();
+        state.schoolCode = blockedCode;
+        state.parentServerToday = "";
+        state.verifiedCreds = null;
+        state.parentAccessToken = "";
+        state.schoolInfo = { school_code: blockedCode, school_name: sch.school_name || inName, status: "blocked", school_data: sch.school_data || {} };
+        state.isBlocked = true;
+        state.students = [];
+        state.yearMap = {};
+        state.notices = [];
+        state.parentRecordsById = {};
+        state.parentNotices = [];
+        state.selectedStudentIds = [];
+        state.expandedStudentIds = [];
+        state.activeStudentYearMap = {};
+        state.yearHistoryOpenIds = [];
+        state.parentLookupProfiles = {};
+        state.schoolBoxOpen = false;
+        saveLocal();
+        renderAll();
+        setSyncText("School Code Blocked: " + blockedCode);
+        return;
+      }
       if (!sch || !sch.access_token || !sch.school_code) {
         setSchoolVerifyAlert(
           isHi
@@ -1250,15 +1477,25 @@
       }
 
       const sd = sch.school_data || {};
+      state.parentServerToday = "";
+      const serverTodayRaw = String(sch.server_today || "").trim();
+      const serverTodayMatch = serverTodayRaw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (serverTodayMatch) {
+        const sy = Number(serverTodayMatch[1]), sm = Number(serverTodayMatch[2]), sdDay = Number(serverTodayMatch[3]);
+        const serverDateCheck = new Date(sy, sm - 1, sdDay);
+        if (serverDateCheck.getFullYear() === sy && serverDateCheck.getMonth() === sm - 1 && serverDateCheck.getDate() === sdDay) {
+          state.parentServerToday = serverTodayRaw;
+        }
+      }
       const dbCode = String(sch.school_code || "").trim().toUpperCase();
 
       setSchoolVerifyAlert("");
       const prevSchoolCode = String(state.schoolCode || "").trim().toUpperCase();
-      const legacyUnverifiedCache = prevSchoolCode === dbCode && !state.verifiedCreds?.accessToken;
-      if (prevSchoolCode !== dbCode || legacyUnverifiedCache) {
+      if (prevSchoolCode !== dbCode) {
         state.selectedStudentIds = [];
         state.expandedStudentIds = [];
         state.activeStudentYearMap = {};
+        state.parentLookupProfiles = {};
         state.readNoticeIds = [];
         state.students = [];
         state.yearMap = {};
@@ -1283,6 +1520,10 @@
         status: sch.status || "active",
         school_data: sd
       };
+      // A previously inspected year must not become the apparent current year
+      // after school verification/reopen. Re-anchor the parent view to today.
+      state.selDate = state.parentServerToday || getTodayStr();
+      setAcademicSelectionFromDate(state.selDate);
       state.isBlocked = String(sch.status || "active").toLowerCase() === "blocked";
 
       if (shouldSaveToList) {
@@ -1291,7 +1532,7 @@
           name: sch.school_name || sd.name || inName,
           state: sd.state || inState,
           dist: sd.dist || inDist,
-          pin: sd.pin || inPin
+          pin: inPin
         };
         const idx = (state.savedSchools || []).findIndex(x => (typeof x === "string" ? x : x?.code) === dbCode);
         if (idx !== -1) state.savedSchools[idx] = entryObj;
@@ -1301,6 +1542,7 @@
       state.schoolBoxOpen = false;
       saveLocal();
       await fetchVerifiedSchoolRecords(dbCode, true);
+      return true;
     } catch (e) {
       setSchoolVerifyAlert("Verification error: " + (e.message || e));
     }
@@ -1308,17 +1550,32 @@
 
   async function refreshCurrentSchool() {
     if (!state.schoolCode) {
-      setSchoolVerifyAlert(
-        state.lang === "hi"
-          ? "पहले State, PIN Code, School Name और School Code भरकर लोड करें।"
-          : "Please enter State, PIN Code, School Name, and School Code first."
-      );
+      setSchoolVerifyAlert(state.lang === "hi"
+        ? "पहले State, PIN Code, School Name और School Code भरकर लोड करें।"
+        : "Please enter State, PIN Code, School Name, and School Code first.");
       return;
     }
-    await verifyAndLoadSchool(false);
+    // Re-verify, then repeat each selected child's exact lookup so Refresh really
+    // reloads the fee/year snapshots instead of only repainting cached records.
+    const schoolVerified = await verifyAndLoadSchool(false);
+    if (!schoolVerified || state.isBlocked) return;
+    const token = state.verifiedCreds?.accessToken;
+    if (!token) return;
+    const ids = [...(state.selectedStudentIds || [])];
+    const profiles = ids.map(id => ({ id, lookup: state.parentLookupProfiles?.[id] })).filter(x => x.lookup);
+    if (!profiles.length) {
+      setSyncText(state.lang === "hi" ? "विद्यालय सत्यापित। विद्यार्थी दोबारा खोजकर जोड़ें।" : "School verified. Search and add students again.");
+      return;
+    }
+    for (const item of profiles) {
+      // Pass the saved child ID so a successful server response with no match
+      // can remove a stale locally displayed Pass Out/hidden child safely.
+      await fetchVerifiedSchoolRecords(state.schoolCode, false, item.lookup, item.id);
+    }
+    setSyncText(state.lang === "hi" ? "विद्यार्थी और फीस रिकॉर्ड रीफ्रेश हो गए।" : "Student and fee records refreshed.");
   }
 
-  async function fetchVerifiedSchoolRecords(code, checkRowExists, lookup = null) {
+  async function fetchVerifiedSchoolRecords(code, checkRowExists, lookup = null, expectedStudentId = null) {
     const isHi = state.lang === "hi";
     const cleanCode = String(code || "").trim().toUpperCase();
     if (!cleanCode || !sbClient) return;
@@ -1352,6 +1609,28 @@
 
       state.isBlocked = false;
       if (!lookup) {
+        // School notices are school-wide; load the first page immediately after
+        // verification instead of waiting for a parent to search for a child.
+        try {
+          const { data: noticeData, error: noticeError } = await sbClient.rpc("parent_get_notices_page", {
+            p_school_code: cleanCode, p_access_token: accessToken, p_offset: 0, p_limit: 50
+          });
+          if (!noticeError) {
+            state.parentNotices = Array.isArray(noticeData?.notices) ? noticeData.notices.filter(n => n && n.id) : [];
+            state.parentNoticesHasMore = Boolean(noticeData?.has_more);
+            state.notices = state.parentNotices.map(r => ({
+              ...(r.notice_data || {}), id:r.id, title:r.title, date:r.notice_date || "", created_at:r.created_at || ""
+            })).sort((a,b) => {
+              const tsDiff = extractNoticeTimestamp(b) - extractNoticeTimestamp(a);
+              if (tsDiff !== 0) return tsDiff;
+              const dCmp = String(b.date || "").localeCompare(String(a.date || ""));
+              if (dCmp !== 0) return dCmp;
+              return String(b.id || "").localeCompare(String(a.id || ""));
+            });
+          }
+        } catch (noticeLoadError) {
+          // School verification remains successful even if the notices page is temporarily unavailable.
+        }
         // Calendar changes reuse only the already-authorized student records in memory.
         setAcademicSelectionFromDate(state.selDate || getTodayStr());
         saveLocal();
@@ -1372,15 +1651,47 @@
       if (lookupError) throw lookupError;
       const foundRows = Array.isArray(lookupData?.students) ? lookupData.students : [];
       const foundNotices = Array.isArray(lookupData?.notices) ? lookupData.notices : [];
-      if (!foundRows.length) {
+      const expectedId = String(expectedStudentId || "").trim();
+      const expectedStillReturned = expectedId && foundRows.some(row => String(row?.id || "") === expectedId);
+      if (expectedId && !expectedStillReturned) {
+        // The server successfully checked this saved child's exact identity but
+        // no longer returns the record (e.g. Pass Out grace window expired or
+        // the Principal removed/hidden the student). Remove the stale snapshot
+        // before the old yearMap can merge it back into the visible parent list.
+        state.selectedStudentIds = (state.selectedStudentIds || []).filter(id => String(id) !== expectedId);
+        state.expandedStudentIds = (state.expandedStudentIds || []).filter(id => String(id) !== expectedId);
+        state.yearHistoryOpenIds = (state.yearHistoryOpenIds || []).filter(id => String(id) !== expectedId);
+        if (state.parentLookupProfiles) delete state.parentLookupProfiles[expectedId];
+        if (state.parentRecordsById) delete state.parentRecordsById[expectedId];
+        if (state.activeStudentYearMap) delete state.activeStudentYearMap[expectedId];
+        Object.keys(state.yearMap || {}).forEach(yearKey => {
+          state.yearMap[yearKey] = (state.yearMap[yearKey] || []).filter(row => String(row?.id || "") !== expectedId);
+        });
+      }
+      if (!foundRows.length && !expectedId) {
         setSyncText(isHi ? "विद्यार्थी का विवरण नहीं मिला।" : "No matching student found.");
         return false;
       }
       if (!state.parentRecordsById || typeof state.parentRecordsById !== "object") state.parentRecordsById = {};
-      foundRows.forEach(row => { if (row && row.id) state.parentRecordsById[row.id] = row; });
-      const noticeMap = new Map((state.parentNotices || []).filter(n => n && n.id).map(n => [n.id, n]));
-      foundNotices.forEach(row => { if (row && row.id) noticeMap.set(row.id, row); });
-      state.parentNotices = Array.from(noticeMap.values());
+      foundRows.forEach(row => {
+        if (row && row.id) {
+          state.parentRecordsById[row.id] = row;
+          if (!state.parentLookupProfiles || typeof state.parentLookupProfiles !== "object") state.parentLookupProfiles = {};
+          state.parentLookupProfiles[row.id] = {
+            // Keep the exact successful search profile so this child can be
+            // fetched again after refresh without asking the parent to re-enter it.
+            studentName: String(lookup?.studentName || row.student_name || row.student_data?.name || "").trim(),
+            motherName: String(lookup?.motherName || row.mother_name || row.student_data?.mother || "").trim(),
+            fatherName: String(lookup?.fatherName || row.father_name || row.student_data?.father || "").trim(),
+            dob: String(lookup?.dob || row.dob || row.student_data?.dob || "").trim(),
+            className: String(lookup?.className || row.class_name || row.student_data?.cls || "").trim()
+          };
+        }
+      });
+      // Replace the first server page on every successful lookup/refresh so
+      // notices deleted or withdrawn by the Principal do not remain in a stale
+      // local list. loadMoreParentNotices appends later pages separately.
+      state.parentNotices = foundNotices.filter(row => row && row.id);
       state.parentNoticesHasMore = Boolean(lookupData?.notices_has_more);
       const stuRows = Object.values(state.parentRecordsById);
       const notRows = state.parentNotices;
@@ -1405,14 +1716,18 @@
             }
           });
         }
-        if (baseObj.hidden) {
+        if (baseObj.hidden || baseObj.passOutRemoved) {
           const isTenTwelve = (baseObj.cls === "Class 10" || baseObj.cls === "Class 12");
           const remDtRaw = String(baseObj.removedAt || baseObj.hiddenAt || "").trim();
           if (!isTenTwelve || !remDtRaw) return;
           const remMs = new Date(remDtRaw + "T00:00:00").getTime();
           if (Number.isNaN(remMs)) return;
-          const daysSinceRemove = Math.floor((Date.now() - remMs) / (24 * 60 * 60 * 1000));
-          if (daysSinceRemove > 10) return;
+          // Use the verified India server date for the Class 10/12 grace window,
+          // matching the database lookup filter and avoiding device-clock drift.
+          const trustedToday = getParentTrustedDate();
+          const todayMs = new Date(trustedToday.getFullYear(), trustedToday.getMonth(), trustedToday.getDate()).getTime();
+          const daysSinceRemove = Math.floor((todayMs - remMs) / (24 * 60 * 60 * 1000));
+          if (daysSinceRemove < 0 || daysSinceRemove > 10) return;
           baseObj._removedWithin10Days = true;
           baseObj._daysLeftNotice = Math.max(0, 10 - daysSinceRemove);
         }
@@ -1457,12 +1772,29 @@
         }
       });
 
+      // Merge the newly found student(s) with previously selected children.
+      // Existing children remain in their own year snapshots until explicitly removed.
+      const selectedBeforeMerge = new Set(state.selectedStudentIds || []);
+      const priorYearMap = state.yearMap || {};
+      Object.keys(priorYearMap).forEach(yKey => {
+        const priorRows = Array.isArray(priorYearMap[yKey]) ? priorYearMap[yKey] : [];
+        priorRows.forEach(prior => {
+          if (!prior || !selectedBeforeMerge.has(prior.id)) return;
+          if (!ym[yKey]) ym[yKey] = [];
+          const at = ym[yKey].findIndex(row => row && row.id === prior.id);
+          if (at < 0) ym[yKey].push(prior);
+        });
+      });
       state.yearMap = ym;
       state.students = ensureYearStudentsInMap(state.calYear);
 
-      const validStuIds = new Set((state.students || []).map(s => s.id));
-      state.selectedStudentIds = (state.selectedStudentIds || []).filter(id => validStuIds.has(id));
-      state.expandedStudentIds = (state.expandedStudentIds || []).filter(id => validStuIds.has(id));
+      const validStuIds = new Set(Object.values(state.yearMap || {}).flatMap(rows => (Array.isArray(rows) ? rows : []).map(s => s && s.id).filter(Boolean)));
+      // Only keep previously saved children here; newly found matches are added
+      // to the home list only when the user explicitly taps Save.
+      // Never silently discard a parent's saved child ID during a refresh.
+      // Some historical/pass-out rows may not be present in the current-year list.
+      state.selectedStudentIds = [...new Set(state.selectedStudentIds || [])];
+      state.expandedStudentIds = (state.expandedStudentIds || []).filter(id => state.selectedStudentIds.includes(id));
       if (state.activeStudentYearMap && typeof state.activeStudentYearMap === "object") {
         Object.keys(state.activeStudentYearMap).forEach(k => {
           if (!validStuIds.has(k)) delete state.activeStudentYearMap[k];
@@ -1484,6 +1816,10 @@
           if (dCmp !== 0) return dCmp;
           return String(b.id || "").localeCompare(String(a.id || ""));
         });
+
+      // Raw RPC rows include transport fields and duplicate year_store data.
+      // The UI now uses only the derived state.students/yearMap/notices arrays.
+      state.parentRecordsById = {};
 
       const sd = sch.school_data || {};
       document.getElementById("inpSchoolName").value = sch.school_name || sd.name || "";
@@ -1586,11 +1922,53 @@
     if (!state.selectedStudentIds.includes(stuId)) {
       state.selectedStudentIds.push(stuId);
     }
+    // Save the exact successful lookup identity with the selected child so the
+    // same browser can re-fetch this child after refresh/reopen.
+    if (!state.parentLookupProfiles || typeof state.parentLookupProfiles !== "object") state.parentLookupProfiles = {};
+    if (!state.parentLookupProfiles[stuId]) {
+      const st = getParentStudentById(stuId);
+      if (st) state.parentLookupProfiles[stuId] = {
+        studentName: String(st.name || "").trim(), motherName: String(st.mother || "").trim(),
+        fatherName: String(st.father || "").trim(), dob: String(st.dob || "").trim(), className: String(st.cls || "").trim()
+      };
+    }
     state.expandedStudentIds = state.expandedStudentIds.filter(id => id !== stuId);
-    saveLocal();
+    saveLocal(true);
     document.getElementById("addStudentBox").classList.add("hide");
     document.getElementById("matchResults").innerHTML = "";
     renderSelectedStudents();
+  }
+
+  function goStudentToCurrentYear(stuId) {
+    const currentYear = getCurrentAcademicSessionYear();
+    const today = getTrustedTodayStr();
+    state.selDate = today;
+    state.calYear = currentYear;
+    setAcademicSelectionFromDate(today);
+    state.students = ensureYearStudentsInMap(currentYear);
+    if (!state.activeStudentYearMap || typeof state.activeStudentYearMap !== "object") state.activeStudentYearMap = {};
+    state.activeStudentYearMap[stuId] = currentYear;
+    if (!state.expandedStudentIds.includes(stuId)) state.expandedStudentIds.push(stuId);
+    saveLocal();
+    renderSelectedStudents();
+  }
+
+  function toggleStudentYearHistory(stuId) {
+    if (!Array.isArray(state.yearHistoryOpenIds)) state.yearHistoryOpenIds = [];
+    state.yearHistoryOpenIds = state.yearHistoryOpenIds.includes(stuId)
+      ? state.yearHistoryOpenIds.filter(id => id !== stuId)
+      : [...state.yearHistoryOpenIds, stuId];
+    saveLocal(true);
+    renderSelectedStudents();
+  }
+
+  function filterStudentYearOptions(stuId, value) {
+    const wrap = document.getElementById(`parentYearOptions_${String(stuId).replace(/[^a-zA-Z0-9_-]/g, "_")}`);
+    if (!wrap) return;
+    const q = String(value || "").trim().toLowerCase();
+    wrap.querySelectorAll("[data-year-option]").forEach(btn => {
+      btn.style.display = !q || btn.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
   }
 
   function selectStudentInspectYear(stuId, yrVal) {
@@ -1647,7 +2025,10 @@
 
     state.selectedStudentIds = state.selectedStudentIds.filter(id => id !== stuId);
     state.expandedStudentIds = state.expandedStudentIds.filter(id => id !== stuId);
-    saveLocal();
+    if (state.parentLookupProfiles) delete state.parentLookupProfiles[stuId];
+    if (state.activeStudentYearMap) delete state.activeStudentYearMap[stuId];
+    if (Array.isArray(state.yearHistoryOpenIds)) state.yearHistoryOpenIds = state.yearHistoryOpenIds.filter(id => id !== stuId);
+    saveLocal(true);
     renderSelectedStudents();
   }
 
@@ -1656,6 +2037,8 @@
     const area = document.getElementById("selectedStudentsArea");
     const mLabels = Array.from({ length: 12 }, (_, slot) => getAcademicMonthLabel(slot, state.lang));
     const chosen = (state.selectedStudentIds || []).map(id => getParentStudentById(id)).filter(Boolean);
+    const helpFab = document.getElementById("btnHelpFab");
+    if (helpFab) helpFab.classList.toggle("hide", chosen.some(st => state.expandedStudentIds.includes(st.id)));
 
     if (!chosen.length) {
       area.innerHTML = "";
@@ -1665,24 +2048,8 @@
     area.innerHTML = chosen.map((st, idx) => {
       const f = calcStudentFee(st);
       const isExpanded = state.expandedStudentIds.includes(st.id);
-
-      const prevRedBadge = f.prevYearMonthsCount > 0
-        ? `<span class="prev-mo-red-badge">${f.prevYearMonthsCount} ${isHi ? "माह पिछला" : "Mo Prev"}</span>`
-        : "";
-
-      const yrShort = getAcademicSessionLabel(state.calYear);
-      const prevDuePill = f.prevYearDue > 0
-        ? `<span class="due-pill">${isHi ? "पिछला बकाया" : "Prev Year"}: ₹${f.prevYearDue.toLocaleString()}</span>`
-        : `<span class="ok-pill">${isHi ? "पिछला" : "Prev"}: ₹0</span>`;
-
-      const curDuePill = f.currentDue > 0
-        ? `<span class="due-pill">${isHi ? `वर्तमान (${f.dueMonthsCount} माह)` : `Current (${f.dueMonthsCount} Mo)`}: ₹${f.currentDue.toLocaleString()}</span>`
-        : `<span class="ok-pill">${isHi ? "वर्तमान" : "Current"}: ₹0</span>`;
-
-      const totalExamDueAllYears = f.examDueTotal + f.prevYearExamDue;
-      const examTagHtml = totalExamDueAllYears > 0
-        ? `<span class="exam-tag-pill">${isHi ? `परीक्षा ${yrShort} बकाया` : `Exam ${yrShort} Due`}: ₹${totalExamDueAllYears.toLocaleString()}</span>`
-        : "";
+      const pending = Boolean(st._pending || (st.months || []).some(m => m && m.pending) ||
+        examKeys.some(k => st.examRecords?.[k]?.pending));
 
       const chosenYrNum = Number(state.activeStudentYearMap?.[st.id] || state.calYear);
       const activeYb = (f.yearBreakdowns || []).find(y => y.year === chosenYrNum) || (f.yearBreakdowns?.[f.yearBreakdowns.length - 1]);
@@ -1752,72 +2119,75 @@
       const elapsedMonthsInclusive = Math.max(0, selTotalMo - admTotalMo + 1);
 
       const allYearsForTabs = (f.yearBreakdowns || []).filter(y => y.totalDue > 0 || y.year === Number(state.calYear));
-      const yearTabsHtml = allYearsForTabs.length > 0 ? `
-        <div class="yr-open-bar">
-          ${allYearsForTabs.map(yb => {
-            const isSel = activeYb && yb.year === activeYb.year;
-            const hasD = yb.totalDue > 0;
-            const dueLbl = hasD ? ` (₹${yb.totalDue.toLocaleString()})` : "";
-            return `<button type="button" class="yr-due-btn ${hasD ? "has-due" : ""} ${isSel ? "active" : ""}" onclick="selectStudentInspectYear(${safeJsArg(st.id)}, ${yb.year})">${getAcademicSessionLabel(yb.year)}${dueLbl}</button>`;
-          }).join("")}
-        </div>
-      ` : "";
-
-      const mergedDueStripHtml = `
-        <div class="merged-due-strip">
-          <div class="merged-due-cols">
-            <div class="due-half-box" onclick="jumpStudentToPreviousPendingYear(${safeJsArg(st.id)})" title="${isHi ? "पिछले वर्षों को खोलें" : "Tap to open previous years"}">
-              <div class="due-half-title">
-                <span>${isHi ? "पिछला बकाया (Previous)" : "Previous Year Due"}</span>
-                <strong style="color:${f.prevYearDue > 0 ? "#dc2626" : "#15803d"};">₹${f.prevYearDue.toLocaleString()}</strong>
-              </div>
-              <div class="due-half-line">
-                <span>${isHi ? `मासिक (${f.prevYearMonthsCount} माह)` : `Monthly (${f.prevYearMonthsCount} Mo)`}</span>
-                <span>₹${f.prevYearMonthlyDue.toLocaleString()}</span>
-              </div>
-              <div class="due-half-line">
-                <span>${isHi ? "परीक्षा शुल्क" : "Exam Fee"}</span>
-                <span class="exam-soft-badge">₹${f.prevYearExamDue.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <div class="due-half-box" onclick="selectStudentInspectYear(${safeJsArg(st.id)}, ${Number(state.calYear)})" title="${isHi ? "वर्तमान वर्ष पर जाएँ" : "Tap for current year"}">
-              <div class="due-half-title">
-                <span>${isHi ? `वर्तमान (${getAcademicSessionLabel(state.calYear)})` : `Current (${getAcademicSessionLabel(state.calYear)})`}</span>
-                <strong style="color:${f.currentDue > 0 ? "#dc2626" : "#15803d"};">₹${f.currentDue.toLocaleString()}</strong>
-              </div>
-              <div class="due-half-line">
-                <span>${isHi ? `मासिक (${f.dueMonthsCount} माह)` : `Monthly (${f.dueMonthsCount} Mo)`}</span>
-                <span>₹${f.monthDue.toLocaleString()}</span>
-              </div>
-              <div class="due-half-line">
-                <span>${isHi ? "परीक्षा शुल्क" : "Exam Fee"}</span>
-                <span class="exam-soft-badge">₹${f.examDueTotal.toLocaleString()}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="merged-total-bar">
-            <span style="font-size:11.5px;font-weight:800;color:#475569;">${isHi ? "कुल जमा (Paid)" : "Total Paid"}: <strong style="color:#15803d;">₹${f.paidTotal.toLocaleString()}</strong></span>
-            <span class="merged-total-pill ${f.dueTotal > 0 ? "" : "clear"}">${isHi ? "कुल बकाया (Total Due)" : "Total Due"}: ₹${f.dueTotal.toLocaleString()}</span>
+      const previousExamDue = Number(f.prevYearExamDue || 0);
+      const totalExamDue = previousExamDue + Number(f.examDueTotal || 0);
+      const nonExamDue = Math.max(0, Number(f.dueTotal || 0) - totalExamDue);
+      const totalDueMonths = Number(f.prevYearMonthsCount || 0) + Number(f.dueMonthsCount || 0);
+      const yearHistoryOpen = (state.yearHistoryOpenIds || []).includes(st.id);
+      const previousYearCard = `
+        <div class="parent-due-card" role="button" tabindex="0" onclick="jumpStudentToPreviousPendingYear(${safeJsArg(st.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();jumpStudentToPreviousPendingYear(${safeJsArg(st.id)});}">
+          <div class="parent-due-card-title">${isHi ? "पिछला बकाया" : "PREVIOUS DUE"}</div>
+          <div class="parent-due-amount">₹${Number(f.prevYearDue || 0).toLocaleString()}</div>
+          <div class="parent-due-line"><span>${isHi ? `${f.prevYearMonthsCount} माह बकाया` : `${f.prevYearMonthsCount} Months Due`}</span><strong>₹${Number(f.prevYearMonthlyDue || 0).toLocaleString()}</strong></div>
+          <div class="parent-due-line parent-exam-line"><span>${isHi ? "परीक्षा शुल्क" : "Exam Fees Due"}</span><strong>₹${previousExamDue.toLocaleString()}</strong></div>
+          <div class="parent-due-foot">${isHi ? "पिछले सत्रों का बकाया" : "Previous sessions"}</div>
+        </div>`;
+      const currentYearCard = `
+        <div class="parent-due-card" role="button" tabindex="0" onclick="selectStudentInspectYear(${safeJsArg(st.id)}, ${Number(state.calYear)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStudentInspectYear(${safeJsArg(st.id)}, ${Number(state.calYear)});}">
+          <div class="parent-due-card-title">${isHi ? "चालू वर्ष का बकाया" : "CURRENT DUE"}</div>
+          <div class="parent-due-amount">₹${Number(f.currentDue || 0).toLocaleString()}</div>
+          <div class="parent-due-line"><span>${isHi ? `${f.dueMonthsCount} माह बकाया` : `${f.dueMonthsCount} Months Due`}</span><strong>₹${Number(f.monthDue || 0).toLocaleString()}</strong></div>
+          <div class="parent-due-line parent-exam-line"><span>${isHi ? "परीक्षा शुल्क" : "Exam Fees Due"}</span><strong>₹${Number(f.examDueTotal || 0).toLocaleString()}</strong></div>
+          <div class="parent-due-foot">${isHi ? `शैक्षणिक सत्र ${getAcademicSessionLabel(state.calYear)}` : `Academic Year ${getAcademicSessionLabel(state.calYear)}`}</div>
+        </div>`;
+      const dueSummaryHtml = `
+        <div class="parent-total-summary">
+          <div class="parent-total-label">${isHi ? "कुल बकाया सारांश" : "TOTAL DUE SUMMARY"}</div>
+          <div class="parent-total-amount">${isHi ? "कुल बकाया" : "Total Due"}: ₹${Number(f.dueTotal || 0).toLocaleString()}</div>
+          <div class="parent-summary-chips">
+            <span class="parent-summary-chip blue">${isHi ? `कुल ${totalDueMonths} माह (${f.prevYearMonthsCount} पुराने + ${f.dueMonthsCount} चालू)` : `Total ${totalDueMonths} Months Due (${f.prevYearMonthsCount}M Previous + ${f.dueMonthsCount}M Current)`}</span>
+            <span class="parent-summary-chip amber">${isHi ? `परीक्षा शुल्क: ₹${totalExamDue.toLocaleString()}` : `Exam Fees Included: ₹${totalExamDue.toLocaleString()}`}</span>
+            <span class="parent-summary-chip neutral">${isHi ? `मासिक + वाहन: ₹${nonExamDue.toLocaleString()}` : `Tuition + Transport: ₹${nonExamDue.toLocaleString()}`}</span>
           </div>
         </div>`;
+      const yearOptionsHtml = allYearsForTabs.filter(yb => yb.year !== Number(state.calYear)).sort((a,b) => b.year-a.year).map(yb => {
+        const hasD = yb.totalDue > 0;
+        return `<button type="button" data-year-option class="parent-year-option ${hasD ? "has-due" : ""} ${viewYr === yb.year ? "active" : ""}" onclick="selectStudentInspectYear(${safeJsArg(st.id)}, ${yb.year})"><span>${getAcademicSessionLabel(yb.year)}</span><strong>₹${Number(yb.totalDue || 0).toLocaleString()}</strong></button>`;
+      }).join("");
+      const yearHistoryHtml = `
+        <div class="parent-year-history">
+          <div class="parent-year-history-actions">
+            <button type="button" class="parent-current-year-btn" onclick="goStudentToCurrentYear(${safeJsArg(st.id)})">${isHi ? `चालू सत्र ${getAcademicSessionLabel(getCurrentAcademicSessionYear())}` : `CURRENT · ${getAcademicSessionLabel(getCurrentAcademicSessionYear())}`}</button>
+            <button type="button" class="parent-view-years" onclick="toggleStudentYearHistory(${safeJsArg(st.id)})">${isHi ? "अन्य वर्ष देखें" : "View More Years"} <span>${yearHistoryOpen ? "▴" : "▾"}</span></button>
+          </div>
+          ${yearHistoryOpen ? `<div class="parent-year-history-panel">
+            <input type="search" class="parent-year-search" placeholder="${isHi ? "साल लिखें (जैसे 2024)" : "Type year (e.g. 2024)"}" oninput="filterStudentYearOptions(${safeJsArg(st.id)}, this.value)" aria-label="${isHi ? "साल खोजें" : "Search year"}">
+            <div class="parent-year-options" id="parentYearOptions_${String(st.id).replace(/[^a-zA-Z0-9_-]/g, "_")}">${yearOptionsHtml || `<span class="parent-no-years">${isHi ? "कोई पुराना वर्ष उपलब्ध नहीं" : "No previous years available"}</span>`}</div>
+          </div>` : ""}
+        </div>`;
+      const missingHistoryWarning = (f.missingHistoryYears || []).length
+        ? `<div class="parent-history-warning">${isHi
+            ? `पुराने सत्रों का मूल रिकॉर्ड उपलब्ध नहीं है: ${f.missingHistoryYears.map(y => safeEscHtml(y)).join(", ")}। इन वर्षों की फीस का अनुमान लगाकर बकाया नहीं जोड़ा गया है; Principal Portal में रिकॉर्ड की पुष्टि करें।`
+            : `Original records are missing for these previous sessions: ${f.missingHistoryYears.map(y => safeEscHtml(y)).join(", ")}. No estimated dues were added; verify these years in the Principal Portal.`}</div>`
+        : "";
+      const dueCardsHtml = `<div class="parent-due-grid">${previousYearCard}${currentYearCard}</div>${dueSummaryHtml}${missingHistoryWarning}`;
 
       const drawerHtml = isExpanded ? `
         <div class="stu-detail-drawer">
-          ${yearTabsHtml}
-          ${mergedDueStripHtml}
-
           <div class="drawer-sec-card">
             <div class="drawer-sec-head">
-              <span>${isHi ? `${getAcademicSessionLabel(viewYr)} — मासिक एवं परीक्षा शुल्क` : `${getAcademicSessionLabel(viewYr)} — Monthly & Exam Fees`}</span>
+              <span>${isHi ? `${getAcademicSessionLabel(viewYr)} — मासिक फीस` : `${getAcademicSessionLabel(viewYr)} — Monthly Fees`}</span>
               <span style="font-size:11px;background:rgba(255,255,255,0.2);padding:1px 8px;border-radius:999px;">${getAcademicSessionLabel(viewYr)}</span>
             </div>
             <div class="drawer-sec-body">
-              <div class="month-grid-boxes" style="margin-bottom:6px;">${monthRowsHtml}</div>
-              <div class="month-grid-boxes">${examRowsHtml}</div>
+              <div class="month-grid-boxes">${monthRowsHtml}</div>
             </div>
           </div>
+          <div class="drawer-sec-card">
+            <div class="drawer-sec-head"><span>${isHi ? "परीक्षा शुल्क" : "Exam Fees"}</span><span>${getAcademicSessionLabel(viewYr)}</span></div>
+            <div class="drawer-sec-body"><div class="month-grid-boxes">${examRowsHtml}</div></div>
+          </div>
+          ${yearHistoryHtml}
 
           <div class="drawer-sec-card" style="margin-bottom:0;">
             <div class="drawer-sec-head">
@@ -1838,46 +2208,35 @@
               </div>
             </div>
           </div>
+          ${st.passOut ? `<div class="parent-stu-status">${isHi?"पास आउट विद्यार्थी":"Pass Out Student"}</div>` : ""}
+          ${st._removedWithin10Days ? `<div class="parent-stu-status warning">${isHi?`हटाए जाने के बाद ${st._daysLeftNotice} दिन शेष`:`${st._daysLeftNotice} days remaining after removal`}</div>` : ""}
+          <button type="button" class="parent-remove-student" onclick="removeStudentCard(event, ${safeJsArg(st.id)})">${isHi?"इस विद्यार्थी को सूची से हटाएँ":"Remove Student from List"}</button>
         </div>
       ` : "";
 
-      const initialLetter = (String(st.name || "S").trim().charAt(0) || "S").toUpperCase();
-
-      return `<div class="stu-strip-card">
-        <div class="stu-strip-bar" onclick="toggleStudentDrawer(${safeJsArg(st.id)})">
-          <div class="stu-front-grid">
-            <div class="stu-front-left">
-              <div class="stu-front-badge">${safeEscHtml(initialLetter)}</div>
-              <div class="stu-front-info">
-                <div class="stu-top-line">
-                  <span class="stu-strip-name">${safeEscHtml(st.name)}</span>
-                  <span class="stu-strip-cls">${safeEscHtml(st.cls || "-")}</span>
-                  ${prevRedBadge}
-                </div>
-                <div class="stu-front-sub">${isHi ? "जन्म तिथि" : "DOB"}: ${safeEscHtml(st.dob || "-")} • ${isHi ? "रोल" : "Roll"}: ${safeEscHtml(st.roll || (idx + 1))}</div>
-              </div>
-            </div>
-            <div class="stu-front-right">
-              <div class="stu-front-due-lbl">${isHi ? "कुल बकाया" : "Total Due"}</div>
-              <div class="stu-front-due-amt ${f.dueTotal > 0 ? "has-due" : "no-due"}">₹${f.dueTotal.toLocaleString()}</div>
+      return `<article class="parent-stu-card">
+        <div class="parent-stu-head">
+          <div class="parent-stu-identity">
+            <span class="parent-stu-roll">${safeEscHtml(st.roll || st.rollNo || (idx + 1))}</span>
+            <div class="parent-stu-namebox">
+              <strong>${safeEscHtml(st.name || "-")}</strong>
+              <small>${isHi ? "कक्षा" : "Class"}: ${safeEscHtml(st.cls || "-")} · ${isHi ? "पिता" : "Father"}: ${safeEscHtml(st.father || "-")}</small>
+              <small>${isHi ? "माता" : "Mother"}: ${safeEscHtml(st.mother || "-")}</small>
+              <small>${isHi ? "मोबाइल" : "Mobile"}: ${safeEscHtml(st.mobile || "-")} · ${isHi ? "जन्मतिथि" : "DOB"}: ${safeEscHtml(st.dob || "-")}</small>
             </div>
           </div>
-          <div class="stu-pill-row">
-            <div class="stu-pill-group">
-              ${prevDuePill}
-              ${curDuePill}
-              ${examTagHtml}
-              ${st.passOut ? `<span class="exam-tag-pill">Pass Out</span>` : ""}
-              ${st._removedWithin10Days ? `<span class="due-pill">Removed (${st._daysLeftNotice}d left)</span>` : ""}
-            </div>
-            <div class="stu-card-actions">
-              <span class="arrow-ind">${isExpanded ? "▲" : "▼"}</span>
-              <button type="button" class="strip-rm-btn" title="${isHi ? "हटाने से पहले पुष्टि करें" : "Confirm before removing"}" onclick="removeStudentCard(event, ${safeJsArg(st.id)})">✕</button>
-            </div>
-          </div>
+          ${pending ? `<span class="parent-stu-pending">⏳ ${isHi ? "लंबित" : "Pending"}</span>` : ""}
         </div>
+        <div class="parent-stu-metrics">
+          <div><small>${isHi ? "मासिक फीस" : "Monthly Fee"}</small><strong>₹${Number(f.mFee || 0).toLocaleString()}</strong></div>
+          <div><small>${isHi ? "ट्रांसपोर्ट" : "Transport"}</small><strong>${transportActiveSel ? `₹${Number(f.tFee || 0).toLocaleString()}` : (isHi ? "बंद" : "Off")}</strong></div>
+          <button type="button" class="parent-stu-total ${f.dueTotal > 0 ? "has-due" : "clear"}" onclick="toggleStudentDrawer(${safeJsArg(st.id)})" aria-expanded="${isExpanded}" aria-label="${isExpanded ? (isHi ? "पूरा हिसाब बंद करें" : "Close full fee details") : (isHi ? "पूरा हिसाब खोलें" : "Open full fee details")}">
+            <small>${isHi ? "कुल बकाया" : "Total Due"}</small><strong>₹${Number(f.dueTotal || 0).toLocaleString()} <span>${isExpanded ? "⌃" : "›"}</span></strong>
+          </button>
+        </div>
+        ${isExpanded ? dueCardsHtml : ""}
         ${drawerHtml}
-      </div>`;
+      </article>`;
     }).join("");
   }
 
@@ -2008,7 +2367,7 @@
     const mName = getAcademicMonthLabel(Number(state.calMonth), state.lang) || "Jan";
     const monthInfo = getAcademicMonthInfo(Number(state.calYear), Number(state.calMonth));
 
-    const logoSrc = sd.logoUrl || "";
+    const logoSrc = safeImageSrc(sd.logoUrl);
     const logoImg = document.getElementById("topSchoolLogo");
     if (logoImg) {
       if (logoSrc) {
@@ -2066,40 +2425,52 @@
   }
 
   loadLocal();
-  if (state.schoolCode) {
-    // Keep only the saved school verification details so the portal can silently
-    // re-verify. Do not display old student/fee data from localStorage or IndexedDB.
-    state.students = [];
-    state.yearMap = {};
-    state.parentRecordsById = {};
-    state.parentNotices = [];
-    state.parentNoticesHasMore = false;
-    state.notices = [];
-    state.selectedStudentIds = [];
-    state.expandedStudentIds = [];
-    state.activeStudentYearMap = {};
-    state.readNoticeIds = [];
-    state.schoolInfo = null;
-    state.isBlocked = false;
-    state.schoolBoxOpen = true;
-    if (state.verifiedCreds) {
-      state.verifiedCreds = { ...state.verifiedCreds, accessToken: "", verifiedAt: 0 };
-      document.getElementById("inpState").value = state.verifiedCreds.state || "";
-      document.getElementById("inpDistrict").value = state.verifiedCreds.dist || "";
-      document.getElementById("inpPin").value = state.verifiedCreds.pin || "";
-      document.getElementById("inpSchoolName").value = state.verifiedCreds.name || "";
-    }
+  if (state.schoolCode && state.verifiedCreds) {
+    document.getElementById("inpState").value = state.verifiedCreds.state || "";
+    document.getElementById("inpDistrict").value = state.verifiedCreds.dist || "";
+    document.getElementById("inpPin").value = state.verifiedCreds.pin || "";
+    document.getElementById("inpSchoolName").value = state.verifiedCreds.name || "";
     document.getElementById("inpSchoolCode").value = state.schoolCode;
+    state.schoolBoxOpen = false;
   }
   window.addEventListener("pagehide", () => { saveLocal(true); });
   window.addEventListener("beforeunload", () => { saveLocal(true); });
 
   renderAll();
-  hydrateParentFromIdb().then((hydrated) => {
-    if (hydrated) renderAll();
-    if (state.schoolCode && state.verifiedCreds) {
-      verifyAndLoadSchool(false);
+  hydrateParentFromIdb().then(async (hydrated) => {
+    if (hydrated) {
+      if (state.schoolCode && state.verifiedCreds) {
+        document.getElementById("inpState").value = state.verifiedCreds.state || "";
+        document.getElementById("inpDistrict").value = state.verifiedCreds.dist || "";
+        document.getElementById("inpPin").value = state.verifiedCreds.pin || "";
+        document.getElementById("inpSchoolName").value = state.verifiedCreds.name || "";
+        document.getElementById("inpSchoolCode").value = state.schoolCode;
+      }
+      renderAll();
     }
+    if (!state.schoolCode || !state.verifiedCreds) return;
+    if (!state.verifiedCreds.pin) {
+      state.schoolBoxOpen = true;
+      renderAll();
+      setSchoolVerifyAlert(state.lang === "hi"
+        ? "इस पुराने सेव रिकॉर्ड में PIN Code उपलब्ध नहीं है। एक बार PIN Code भरकर Load School करें।"
+        : "The saved school record has no postal PIN Code. Enter it once and tap Load School.");
+      return;
+    }
+    const savedIds = [...(state.selectedStudentIds || [])];
+    const savedProfiles = { ...(state.parentLookupProfiles || {}) };
+    const schoolOk = await verifyAndLoadSchool(false);
+    if (!schoolOk || state.isBlocked) return;
+    for (const id of savedIds) {
+      const lookup = savedProfiles[id];
+      if (lookup) await fetchVerifiedSchoolRecords(state.schoolCode, false, lookup, id);
+    }
+    const stillAvailableIds = new Set(Object.values(state.yearMap || {}).flatMap(rows => (Array.isArray(rows) ? rows : []).map(row => String(row?.id || "")).filter(Boolean)));
+    state.selectedStudentIds = [...new Set(savedIds.map(String))].filter(id => stillAvailableIds.has(id));
+    state.expandedStudentIds = (state.expandedStudentIds || []).filter(id => state.selectedStudentIds.includes(String(id)));
+    saveLocal(true);
+    renderAll();
+    setSyncText(state.lang === "hi" ? "सेव किए गए विद्यार्थी और ताज़ा फीस रिकॉर्ड लोड हो गए।" : "Saved students and latest fee records loaded.");
   });
 </script>
 </body>

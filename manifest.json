@@ -1,0 +1,28 @@
+{
+  "id": "/Parent-portal/",
+  "name": "Parent & Student Portal",
+  "short_name": "Parent Portal",
+  "description": "A convenient portal for parents and students to access student information, attendance, academic records, notices and fee details.",
+  "start_url": "/Parent-portal/",
+  "scope": "/Parent-portal/",
+  "display": "standalone",
+  "orientation": "any",
+  "dir": "ltr",
+  "lang": "en",
+  "background_color": "#f1f5f9",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icons/launchericon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/launchericon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

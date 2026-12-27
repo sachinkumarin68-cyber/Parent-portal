@@ -379,6 +379,38 @@
     const n = Number(value);
     return Number.isInteger(n) && n >= 0 && n <= 11;
   }
+  function hasConfiguredAcademicSession(schoolData, schoolRecord = {}) {
+    const rawMonth = schoolData?.academicStartMonth ?? schoolRecord?.academicStartMonth;
+    const rawVersion = schoolData?.academicSessionVersion ?? schoolRecord?.academicSessionVersion;
+    const version = Number(rawVersion || 0);
+    return isValidAcademicMonth(rawMonth) && Number.isInteger(version) && version >= 1;
+  }
+  function showAcademicSessionUnavailable(schoolCode = "", schoolRecord = null) {
+    state.academicSessionUnavailable = true;
+    state.isBlocked = false;
+    state.schoolCode = String(schoolCode || state.schoolCode || "").trim().toUpperCase();
+    if (schoolRecord) {
+      state.schoolInfo = {
+        school_code: state.schoolCode,
+        school_name: schoolRecord.school_name || schoolRecord.school_data?.name || "",
+        status: schoolRecord.status || "active",
+        school_data: schoolRecord.school_data || {}
+      };
+    }
+    state.verifiedCreds = null;
+    state.parentAccessToken = "";
+    state.students = []; state.yearMap = {}; state.notices = [];
+    state.parentRecordsById = {}; state.parentNotices = []; state.parentNoticesHasMore = false;
+    state.selectedStudentIds = []; state.expandedStudentIds = [];
+    state.activeStudentYearMap = {}; state.yearHistoryOpenIds = [];
+    state.parentLookupProfiles = {};
+    state.schoolBoxOpen = true;
+    saveLocal(); renderAll();
+    setSchoolVerifyAlert(state.lang === "hi"
+      ? "इस विद्यालय का शैक्षणिक सत्र अभी Principal Portal में सेट नहीं है। कृपया विद्यालय से Session Setup पूरा करवाकर फिर Load School करें।"
+      : "This school's Academic Session is not configured in Principal Portal yet. Ask the school to complete Session Setup, then load the school again.");
+    return false;
+  }
   function getAcademicSessionForDate(year, monthIndex) {
     const start = getAcademicStartMonth();
     const y = Number(year), m = Number(monthIndex);
@@ -441,7 +473,8 @@
       notices: [],
       parentRecordsById: {},
       parentNotices: [],
-      parentNoticesHasMore: false
+      parentNoticesHasMore: false,
+      academicSessionUnavailable: false
     };
   }
 
@@ -1477,6 +1510,10 @@
       }
 
       const sd = sch.school_data || {};
+      if (!hasConfiguredAcademicSession(sd, sch)) {
+        return showAcademicSessionUnavailable(sch.school_code || inCode, sch);
+      }
+      state.academicSessionUnavailable = false;
       state.parentServerToday = "";
       const serverTodayRaw = String(sch.server_today || "").trim();
       const serverTodayMatch = serverTodayRaw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -1583,6 +1620,9 @@
     setSyncText(isHi ? "सिंक हो रहा है... / Syncing..." : "Syncing... / सिंक हो रहा है...");
     try {
       const sch = state.schoolInfo;
+      if (!hasConfiguredAcademicSession(sch?.school_data || {}, sch || {})) {
+        return showAcademicSessionUnavailable(cleanCode, sch);
+      }
       const accessToken = state.verifiedCreds?.accessToken;
       if (!sch || !accessToken || String(state.schoolCode || "").toUpperCase() !== cleanCode) {
         if (checkRowExists) clearDeletedOrInvalidSchool(cleanCode, isHi ? "कृपया विद्यालय का पुनः सत्यापन करें।" : "Please verify the school again.");
@@ -2336,6 +2376,10 @@
     document.getElementById("btnSchoolToggle").textContent = isHi ? "विद्यालय विवरण" : "School Setup";
     document.getElementById("langToggleBtn").textContent = "हिन्दी / English";
     document.getElementById("btnRefreshTop").textContent = isHi ? "ताज़ा करें" : "Refresh";
+    const syncBadge=document.getElementById("syncStatusTxt");
+    if(syncBadge && /Synced \/ सिंक: Ready|Sync Status: Ready|समन्वयन स्थिति: तैयार/.test(syncBadge.textContent)) {
+      syncBadge.textContent=isHi?"समन्वयन स्थिति: तैयार":"Sync Status: Ready";
+    }
 
     document.getElementById("inpState").placeholder = isHi ? "राज्य *" : "State *";
     document.getElementById("inpDistrict").placeholder = isHi ? "जनपद / जिला" : "District";
@@ -2346,8 +2390,18 @@
     document.getElementById("btnAddSchoolList").textContent = isHi ? "+ विद्यालय जोड़ें" : "+ Add to School";
     document.getElementById("btnHideSchool").textContent = isHi ? "छिपाएँ" : "Hide";
 
-    document.getElementById("btnToggleAddStu").textContent = isHi ? "विद्यार्थी जोड़ें / Add Student" : "Add Student / विद्यार्थी जोड़ें";
+    document.getElementById("btnToggleAddStu").textContent = isHi ? "विद्यार्थी जोड़ें" : "Add Student";
     document.getElementById("optAllClasses").textContent = isHi ? "सभी कक्षाएँ" : "All Classes";
+    const classSelect = document.getElementById("mClass");
+    if (classSelect) [...classSelect.options].forEach(option => {
+      const value = option.value;
+      if (!value) return;
+      if (!isHi) option.textContent = value;
+      else if (value === "Nursery") option.textContent = "नर्सरी";
+      else if (value === "LKG") option.textContent = "एलकेजी";
+      else if (value === "UKG") option.textContent = "यूकेजी";
+      else { const match = value.match(/^Class\s+(\d+)$/i); if (match) option.textContent = `कक्षा ${match[1]}`; }
+    });
     document.getElementById("mStuName").placeholder = isHi ? "विद्यार्थी का नाम" : "Student Name";
     document.getElementById("mMother").placeholder = isHi ? "माता का नाम" : "Mother's Name";
     document.getElementById("mFather").placeholder = isHi ? "पिता का नाम" : "Father's Name";
@@ -2401,8 +2455,15 @@
       ? `प्रधानाचार्य मोबाइल: ${mob} | राज्य: ${stName} | जनपद: ${distName}`
       : `Principal Mobile: ${mob} | State: ${stName} | District: ${distName}`;
 
-    document.getElementById("blockedBanner").classList.toggle("hide", !state.isBlocked);
-    document.getElementById("portalBody").classList.toggle("hide", Boolean(state.isBlocked));
+    const blockedBanner = document.getElementById("blockedBanner");
+    const sessionUnavailable = Boolean(state.academicSessionUnavailable);
+    if (blockedBanner && sessionUnavailable) {
+      blockedBanner.textContent = isHi
+        ? "इस विद्यालय का Academic Session Principal Portal में सेट नहीं है। Session Setup पूरा होने तक विद्यार्थी रिकॉर्ड नहीं खोले जा सकते।"
+        : "This school's Academic Session is not configured in Principal Portal. Student records remain unavailable until Session Setup is completed.";
+    }
+    if (blockedBanner) blockedBanner.classList.toggle("hide", !state.isBlocked && !sessionUnavailable);
+    document.getElementById("portalBody").classList.toggle("hide", Boolean(state.isBlocked || sessionUnavailable));
   }
 
   let _parRafId = null;

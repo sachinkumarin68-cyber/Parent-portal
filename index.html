@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/launchericon-192x192.png">
+<link rel="apple-touch-icon" href="./icons/launchericon-192x192.png">
 <title>Parent &amp; Student Portal (Updated)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
@@ -2777,6 +2781,16 @@
     renderAll();
     setSyncText(state.lang === "hi" ? "सेव किए गए विद्यार्थी और ताज़ा फीस रिकॉर्ड लोड हो गए।" : "Saved students and latest fee records loaded.");
   });
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+      .catch(function (error) {
+        console.warn("Service worker registration unavailable:", error);
+      });
+  });
+}
 </script>
 </body>
 </html>

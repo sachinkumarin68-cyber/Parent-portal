@@ -7,9 +7,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
-  body { background: #f1f5f9; color: #0f172a; padding-bottom: 75px; }
+  body { background: #f1f5f9; color: #0f172a; padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
 
-  .topbar { background: linear-gradient(120deg, #1d4ed8, #2563eb); color: #fff; padding: 14px 16px 16px; }
+  .topbar { position: relative; z-index: 96; background: linear-gradient(120deg, #1d4ed8, #2563eb); color: #fff; padding: 14px 16px 16px; }
   .logo-top-img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: #fff; border: 2px solid rgba(255,255,255,0.85); display: block; margin-bottom: 8px; }
   .title { font-size: 20px; font-weight: 900; line-height: 1.25; }
   .badge-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -210,9 +210,27 @@
   .foot-stat-box span { display: block; font-size: 11px; color: #475569; font-weight: 700; }
   .foot-stat-box strong { display: block; font-size: 14px; font-weight: 900; margin-top: 3px; }
 
-  .help-fab { position: fixed; right: 16px; bottom: 16px; z-index: 90; background: #1d4ed8; color: #fff; border: none; border-radius: 12px; padding: 12px 18px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
-  .help-modal { position: fixed; right: 16px; bottom: 68px; z-index: 95; width: 290px; background: #fff; border: 1px solid #94a3b8; border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+  .help-fab { flex: 0 0 auto; background: #0f766e; color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 7px 11px; min-height: 34px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .help-modal { position: absolute; right: 12px; top: calc(100% - 2px); z-index: 120; width: min(290px, calc(100vw - 24px)); max-height: min(60vh, 300px); overflow-y: auto; background: #fff; color: #0f172a; border: 1px solid #94a3b8; border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
+  .date-help-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .ad-slot { display:flex; align-items:center; justify-content:center; min-height:50px; padding:6px 10px; border:1px dashed #94a3b8; border-radius:8px; background:#f8fafc; color:#64748b; font-size:11px; font-weight:700; text-align:center; }
+  .ad-slot-notice { margin-top:8px; min-height:60px; }
+  .ad-slot-bottom { position:fixed; left:0; right:0; bottom:0; z-index:80; min-height:64px; padding:6px 12px calc(6px + env(safe-area-inset-bottom, 0px)); background:rgba(255,255,255,.97); border-top:1px solid #cbd5e1; display:flex; align-items:center; justify-content:center; }
+  .ad-slot-bottom .ad-slot-inner { width:100%; max-width:728px; min-height:50px; display:flex; align-items:center; justify-content:center; border:1px dashed #94a3b8; border-radius:7px; color:#64748b; background:#f8fafc; font-size:11px; font-weight:700; text-align:center; padding:5px; }
+  @media(max-width:380px){ .cal-pick-wrap {padding:4px 6px}.cal-pick-wrap input[type="date"]{max-width:125px}.help-fab{padding:6px 8px;font-size:11px} }
   .help-link { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+  .ad-slot-copy { display:flex; flex-direction:column; align-items:center; gap:3px; line-height:1.35; }
+  .ad-slot-copy strong { color:#334155; font-size:11px; }
+  .ad-slot-copy span { color:#64748b; font-size:10px; font-weight:600; }
+  .ad-slot-student { margin:8px 0 12px; min-height:58px; }
+  .ad-slot-notice { min-height:58px; }
+  .ad-slot-bottom .ad-slot-inner { flex-direction:column; gap:2px; }
+  .ad-slot-bottom .ad-slot-inner strong { color:#334155; font-size:11px; }
+  .ad-slot-bottom .ad-slot-inner span { color:#64748b; font-size:10px; font-weight:600; }
+  .parent-ad-interstitial-status { position:fixed; left:12px; right:12px; bottom:calc(82px + env(safe-area-inset-bottom,0px)); z-index:79; max-width:520px; margin:0 auto; padding:8px 10px; border:1px solid #bfdbfe; border-radius:9px; background:#eff6ff; color:#1e40af; font-size:11px; font-weight:700; box-shadow:0 3px 12px rgba(15,23,42,.10); }
+  @media(max-width:380px){.ad-slot-bottom{padding-left:7px;padding-right:7px}.ad-slot-bottom .ad-slot-inner{min-height:48px}}
+
   .hide { display: none; }
   .parent-history-warning{margin-top:8px;padding:9px 11px;border:1px solid #f59e0b;border-radius:9px;background:#fffbeb;color:#92400e;font-size:11px;line-height:1.45;font-weight:600;}
 </style>
@@ -241,12 +259,22 @@
     <button type="button" class="pill-btn" onclick="toggleSchoolBox()" id="btnSchoolToggle">School Setup</button>
     <button type="button" class="pill-btn" onclick="toggleLang()" id="langToggleBtn">हिन्दी / English</button>
   </div>
-  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;">
+  <div class="date-help-row">
     <label class="cal-pick-wrap" style="margin-top:0;" title="Select Calendar Date">
       <span>📅</span>
       <input type="date" id="topCalDateInp" onchange="onPickTopCalendarDate()">
     </label>
     <button type="button" class="today-circle-btn" onclick="resetDateToToday()" title="Reset to Today's Date">↻</button>
+    <button type="button" class="help-fab" onclick="toggleHelp()" id="btnHelpFab" aria-controls="helpBox" aria-expanded="false">Help</button>
+  </div>
+  <div id="helpBox" class="help-modal hide" role="region" aria-labelledby="helpTitleTxt">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <strong style="font-size:13px;" id="helpTitleTxt">Support</strong>
+      <button type="button" onclick="toggleHelp()" aria-label="Close Support" style="border:none;background:none;font-weight:800;cursor:pointer;padding:4px 7px;">✕</button>
+    </div>
+    <a class="help-link" href="https://wa.me/919044506138" target="_blank" rel="noopener">WhatsApp: 9044506138</a>
+    <div class="help-link">Mobile: 9044506138</div>
+    <a class="help-link" href="mailto:schoolportal.help.in@gmail.com">Gmail: schoolportal.help.in@gmail.com</a>
   </div>
 </div>
 
@@ -272,6 +300,9 @@
         <span class="notice-hint" id="noticeHintTxt">Tap to view</span>
       </div>
       <div id="noticesContainer" class="notice-vertical-list hide"></div>
+      <div id="noticeAdSlot" class="ad-slot ad-slot-notice hide" aria-label="Advertisement placement">
+        <div class="ad-slot-copy"><strong id="noticeAdLabel">विज्ञापन</strong><span id="noticeAdHint">सूची के नीचे — Native Ad / Banner</span></div>
+      </div>
     </div>
 
     <div id="schoolSelectCard" class="card">
@@ -317,21 +348,191 @@
     </div>
 
     <div id="selectedStudentsArea"></div>
+    <div id="studentAdSlot" class="ad-slot ad-slot-student hide" aria-label="Advertisement placement">
+      <div class="ad-slot-copy"><strong id="studentAdLabel">विज्ञापन</strong><span id="studentAdHint">विद्यार्थी रिकॉर्ड के बाद — Native Ad / Banner</span></div>
+    </div>
   </div>
 </div>
 
-<button type="button" class="help-fab" onclick="toggleHelp()" id="btnHelpFab">Help</button>
-<div id="helpBox" class="help-modal hide">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <strong style="font-size:13px;" id="helpTitleTxt">Support</strong>
-    <button type="button" onclick="toggleHelp()" style="border:none;background:none;font-weight:800;cursor:pointer;">✕</button>
+
+<div id="bottomAdSlot" class="ad-slot-bottom" aria-label="Advertisement placement">
+  <div id="bottomAdContainer" class="ad-slot-inner">
+    <strong id="bottomAdLabel">विज्ञापन</strong>
+    <span id="bottomAdHint">नीचे स्थायी Banner — Native Video उपलब्ध होने पर ही</span>
   </div>
-  <a class="help-link" href="https://wa.me/919044506138" target="_blank" rel="noopener">WhatsApp: 9044506138</a>
-  <div class="help-link">Mobile: 9044506138</div>
-  <a class="help-link" href="mailto:schoolportal.help.in@gmail.com">Gmail: schoolportal.help.in@gmail.com</a>
 </div>
 
 <script>
+
+  // Parent Portal ad integration contract.
+  // The Android wrapper must expose window.AndroidParentAds with:
+  // showBanner(containerId, placement), loadNative(containerId, placement),
+  // and showInterstitial(placement). This HTML does not contain AdMob App IDs.
+  const PARENT_AD_CONFIG = Object.freeze({
+    interstitialIntervalMs: 6 * 60 * 60 * 1000,
+    lastShownStorageKey: "parent_portal_admob_interstitial_last_shown_v1",
+    yearSwitchCountStorageKey: "parent_portal_year_switch_count_v1",
+    yearSwitchDateStorageKey: "parent_portal_year_switch_date_v1",
+    placements: Object.freeze({
+      bottom: "parent_bottom_banner",
+      notice: "parent_notice_list_native",
+      student: "parent_student_details_native",
+      interstitial: "parent_interstitial_six_hour"
+    })
+  });
+
+  let _parentInterstitialRequestPending = false;
+  let _parentLastSafeActionAt = 0;
+
+  function getParentLastInterstitialAt() {
+    try {
+      const raw = localStorage.getItem(PARENT_AD_CONFIG.lastShownStorageKey);
+      const value = Number(raw || 0);
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function parentInterstitialIsDue() {
+    const last = getParentLastInterstitialAt();
+    return !last || (Date.now() - last) >= PARENT_AD_CONFIG.interstitialIntervalMs;
+  }
+
+  function parentAdBridgeAvailable() {
+    return Boolean(window.AndroidParentAds &&
+      typeof window.AndroidParentAds.showInterstitial === "function");
+  }
+
+  // Count only actual academic-year changes made through the date/year selector.
+  // This is an independent ad trigger; it does not modify fee calculations,
+  // student records, academic-year selection, or the existing render pipeline.
+  function trackParentAcademicYearSwitch(previousYear, nextYear) {
+    const prev = Number(previousYear);
+    const next = Number(nextYear);
+    if (!Number.isFinite(prev) || !Number.isFinite(next) || prev === next) return false;
+
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    let savedDate = "";
+    let count = 0;
+    try {
+      savedDate = localStorage.getItem(PARENT_AD_CONFIG.yearSwitchDateStorageKey) || "";
+      count = Number(localStorage.getItem(PARENT_AD_CONFIG.yearSwitchCountStorageKey) || 0);
+    } catch (_) {}
+
+    if (savedDate !== todayKey || !Number.isFinite(count) || count < 0) count = 0;
+    count += 1;
+    try {
+      localStorage.setItem(PARENT_AD_CONFIG.yearSwitchDateStorageKey, todayKey);
+      localStorage.setItem(PARENT_AD_CONFIG.yearSwitchCountStorageKey, String(count));
+    } catch (_) {}
+
+    if (count >= 3) {
+      // A failed/unavailable ad does not block the selected year. Keep the
+      // counter eligible for a later safe retry; successful display resets it.
+      window.setTimeout(() => maybeRequestParentInterstitial("third_academic_year_switch"), 450);
+    }
+    return true;
+  }
+
+  function markParentInterstitialShown(timestamp) {
+    const shownAt = Number(timestamp) || Date.now();
+    try {
+      localStorage.setItem(PARENT_AD_CONFIG.lastShownStorageKey, String(shownAt));
+      localStorage.setItem(PARENT_AD_CONFIG.yearSwitchCountStorageKey, "0");
+    } catch (_) {}
+    _parentInterstitialRequestPending = false;
+  }
+
+  // Native Android code must dispatch this event only after AdMob confirms
+  // that the interstitial was actually shown (not merely requested or loaded).
+  window.addEventListener("parentportal:interstitial-shown", (event) => {
+    markParentInterstitialShown(event && event.detail && event.detail.shownAt);
+  });
+  window.addEventListener("parentportal:interstitial-dismissed", () => {
+    _parentInterstitialRequestPending = false;
+  });
+  window.addEventListener("parentportal:interstitial-failed", () => {
+    _parentInterstitialRequestPending = false;
+  });
+
+  function canShowParentInterstitialNow() {
+    const notice = document.getElementById("fullScreenNoticeModal");
+    const help = document.getElementById("helpBox");
+    const blocked = document.getElementById("blockedBanner");
+    const body = document.getElementById("portalBody");
+    if (document.visibilityState !== "visible") return false;
+    if (notice && !notice.classList.contains("hide")) return false;
+    if (help && !help.classList.contains("hide")) return false;
+    if (blocked && !blocked.classList.contains("hide")) return false;
+    if (body && body.classList.contains("hide")) return false;
+    return true;
+  }
+
+  function maybeRequestParentInterstitial(reason) {
+    if (!parentInterstitialIsDue() || _parentInterstitialRequestPending) return false;
+    if (!canShowParentInterstitialNow()) return false;
+    if (!parentAdBridgeAvailable()) {
+      // Web preview stays usable. Real AdMob display requires Android SDK bridge.
+      return false;
+    }
+    _parentInterstitialRequestPending = true;
+    try {
+      const result = window.AndroidParentAds.showInterstitial(
+        PARENT_AD_CONFIG.placements.interstitial,
+        String(reason || "safe_transition")
+      );
+      if (result && typeof result.then === "function") {
+        result.then((shown) => {
+          if (shown === true || (shown && shown.shown === true)) markParentInterstitialShown();
+          else _parentInterstitialRequestPending = false;
+        }).catch(() => { _parentInterstitialRequestPending = false; });
+      } else if (result === false) {
+        _parentInterstitialRequestPending = false;
+      }
+      // For asynchronous native bridges, success must be confirmed via the
+      // parentportal:interstitial-shown event.
+      return true;
+    } catch (_) {
+      _parentInterstitialRequestPending = false;
+      return false;
+    }
+  }
+
+  function refreshParentAdSlots() {
+    const bridge = window.AndroidParentAds;
+    if (!bridge) return;
+    try {
+      if (typeof bridge.showBanner === "function") {
+        bridge.showBanner("bottomAdContainer", PARENT_AD_CONFIG.placements.bottom);
+      }
+      const noticeSlot = document.getElementById("noticeAdSlot");
+      if (noticeSlot && !noticeSlot.classList.contains("hide") &&
+          typeof bridge.loadNative === "function") {
+        bridge.loadNative("noticeAdSlot", PARENT_AD_CONFIG.placements.notice);
+      }
+      const studentSlot = document.getElementById("studentAdSlot");
+      if (studentSlot && !studentSlot.classList.contains("hide") &&
+          typeof bridge.loadNative === "function") {
+        bridge.loadNative("studentAdSlot", PARENT_AD_CONFIG.placements.student);
+      }
+    } catch (_) {
+      // Ad failures must never break portal workflows.
+    }
+  }
+
+  function updateParentAdSlotsVisibility() {
+    const noticeSlot = document.getElementById("noticeAdSlot");
+    const noticeList = document.getElementById("noticesContainer");
+    const hasNotices = Boolean(state.notices && state.notices.length);
+    if (noticeSlot) noticeSlot.classList.toggle("hide", !(state.noticesOpen && hasNotices));
+    const studentSlot = document.getElementById("studentAdSlot");
+    const hasSelectedStudents = Boolean(state.selectedStudentIds && state.selectedStudentIds.length);
+    if (studentSlot) studentSlot.classList.toggle("hide", !hasSelectedStudents);
+    refreshParentAdSlots();
+  }
+
   const SUPABASE_URL = "https://uaogdjzazgtpujfhmweh.supabase.co";
   const SUPABASE_KEY = "sb_publishable_C3_KBdmox0LM_lgRxp_EAA__j8x3lHW";
   // Parent Portal is a public, four-point school-verification flow.
@@ -572,8 +773,32 @@
   }
 
   function toggleHelp() {
-    document.getElementById("helpBox").classList.toggle("hide");
+    const box = document.getElementById("helpBox");
+    const btn = document.getElementById("btnHelpFab");
+    if (!box || !btn) return;
+    const willOpen = box.classList.contains("hide");
+    box.classList.toggle("hide", !willOpen);
+    btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
   }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      const box = document.getElementById("helpBox");
+      const btn = document.getElementById("btnHelpFab");
+      if (box && !box.classList.contains("hide")) {
+        box.classList.add("hide");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      }
+    }
+  });
+  document.addEventListener("click", (event) => {
+    const box = document.getElementById("helpBox");
+    const btn = document.getElementById("btnHelpFab");
+    if (!box || box.classList.contains("hide")) return;
+    if (box.contains(event.target) || (btn && btn.contains(event.target))) return;
+    box.classList.add("hide");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  });
 
   function toggleSchoolBox() {
     state.schoolBoxOpen = !state.schoolBoxOpen;
@@ -760,13 +985,19 @@
   function onPickTopCalendarDate() {
     const val = document.getElementById("topCalDateInp").value;
     if (!val) return;
+    const previousAcademicYear = Number(state.calYear);
     state.selDate = val;
     setAcademicSelectionFromDate(val);
+    const nextAcademicYear = Number(state.calYear);
     state.students = ensureYearStudentsInMap(state.calYear);
     saveLocal();
     renderAll();
     if (state.schoolCode && state.verifiedCreds) {
-      fetchVerifiedSchoolRecords(state.schoolCode, false);
+      // Wait until the selected year's records finish loading before any ad attempt.
+      fetchVerifiedSchoolRecords(state.schoolCode, false)
+        .finally(() => trackParentAcademicYearSwitch(previousAcademicYear, nextAcademicYear));
+    } else {
+      trackParentAcademicYearSwitch(previousAcademicYear, nextAcademicYear);
     }
   }
 
@@ -798,6 +1029,9 @@
     activeFullScreenNoticeId = null;
     const modal = document.getElementById("fullScreenNoticeModal");
     if (modal) modal.classList.add("hide");
+    // A video is only eligible after the notice has been closed and the
+    // six-hour interval has elapsed. It is never launched inside the reader.
+    window.setTimeout(() => maybeRequestParentInterstitial("notice_reader_closed"), 450);
   }
 
   function stepFullScreenNotice(delta) {
@@ -2048,7 +2282,14 @@
       }
     }
     saveLocal();
-    requestAnimationFrame(() => renderSelectedStudents());
+    requestAnimationFrame(() => {
+      renderSelectedStudents();
+      // If the parent closes the expanded student record, this is a safe
+      // transition point; never interrupt fee details while they are open.
+      if (!state.expandedStudentIds.includes(stuId)) {
+        window.setTimeout(() => maybeRequestParentInterstitial("student_details_closed"), 450);
+      }
+    });
   }
 
   function removeStudentCard(ev, stuId) {
@@ -2302,6 +2543,7 @@
     badge.textContent = `${unreadCount}`;
     badge.classList.toggle("hide", unreadCount === 0);
     cont.classList.toggle("hide", !state.noticesOpen);
+    updateParentAdSlotsVisibility();
 
     if (!list.length) {
       cont.innerHTML = `<div style="font-size:12px;color:#475569;margin-top:4px;">${isHi ? "कोई सूचना उपलब्ध नहीं है।" : "No notices available."}</div>`;
@@ -2483,6 +2725,7 @@
     renderSavedSchools();
     renderSelectedStudents();
     renderNotices();
+    updateParentAdSlotsVisibility();
   }
 
   loadLocal();
@@ -2498,6 +2741,7 @@
   window.addEventListener("beforeunload", () => { saveLocal(true); });
 
   renderAll();
+  refreshParentAdSlots();
   hydrateParentFromIdb().then(async (hydrated) => {
     if (hydrated) {
       if (state.schoolCode && state.verifiedCreds) {

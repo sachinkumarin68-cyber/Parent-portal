@@ -14,7 +14,9 @@
   body { background: #f1f5f9; color: #0f172a; padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   body.parent-inline-ad-active { padding-bottom: 12px; }
   #fullScreenNoticeModal .notice-fs-scroll { padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
-  #noticeAdSlot, #studentAdSlot { width:100%; max-width:100%; margin:12px 0 16px; box-sizing:border-box; }
+  body.parent-inline-ad-active #fullScreenNoticeModal .notice-fs-scroll { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  #noticeAdSlot, #studentAdSlot { width:100%; max-width:100%; margin:12px 0 16px; box-sizing:border-box; min-height:0; }
+  #noticeAdSlot:not(.ad-native-loaded) .ad-slot-copy, #studentAdSlot:not(.ad-native-loaded) .ad-slot-copy { display:none; }
   #noticeAdSlot.ad-native-loaded, #studentAdSlot.ad-native-loaded { overflow:visible; }
 
   .topbar { position: relative; z-index: 96; background: linear-gradient(120deg, #1d4ed8, #2563eb); color: #fff; padding: 14px 16px 16px; }

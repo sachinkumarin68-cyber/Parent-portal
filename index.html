@@ -227,8 +227,9 @@
   .ad-slot-copy { display:flex; flex-direction:column; align-items:center; gap:3px; line-height:1.35; }
   .ad-slot-copy strong { color:#334155; font-size:11px; }
   .ad-slot-copy span { color:#64748b; font-size:10px; font-weight:600; }
-  .ad-slot-student { margin:8px 0 12px; min-height:58px; }
-  .ad-slot-notice { min-height:58px; }
+  .ad-slot-student { margin:8px 0 12px; min-height:58px; box-sizing:border-box; }
+  .ad-slot-notice { min-height:58px; box-sizing:border-box; }
+  .ad-slot.ad-native-loaded { display:block; min-height:0; padding:0; border:0; background:transparent; overflow:visible; }
   .ad-slot-bottom .ad-slot-inner { flex-direction:column; gap:2px; }
   .ad-slot-bottom .ad-slot-inner strong { color:#334155; font-size:11px; }
   .ad-slot-bottom .ad-slot-inner span { color:#64748b; font-size:10px; font-weight:600; }
@@ -385,6 +386,23 @@
       appOpen: "ca-app-pub-6370824402566386/7670845998"
     })
   });
+
+  // Native Android ads report their measured height. The slot expands to the
+  // full creative height so the next portal card/section flows below it instead
+  // of being covered by an overlaid native view.
+  window.parentPortalSetNativeAdSize = function(containerId, heightCssPx) {
+    const slot = document.getElementById(String(containerId || ""));
+    const height = Number(heightCssPx);
+    if (!slot || !Number.isFinite(height) || height < 120) return;
+    slot.classList.add("ad-native-loaded");
+    slot.style.height = `${Math.ceil(height)}px`;
+    slot.style.minHeight = `${Math.ceil(height)}px`;
+    slot.style.padding = "0";
+    slot.style.border = "0";
+    slot.style.overflow = "visible";
+    const label = slot.querySelector(".ad-slot-copy");
+    if (label) label.style.display = "none";
+  };
 
   let _parentInterstitialRequestPending = false;
   let _parentLastSafeActionAt = 0;

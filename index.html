@@ -2721,6 +2721,26 @@
     document.getElementById("noticeHintTxt").textContent = isHi ? "देखने के लिए टैप करें" : "Tap to view";
     document.getElementById("btnHelpFab").textContent = isHi ? "सहायता" : "Help";
     document.getElementById("helpTitleTxt").textContent = isHi ? "सहायता" : "Support";
+
+    // Keep every ad-placement hint consistent with the selected portal language.
+    const noticeAdLabel = document.getElementById("noticeAdLabel");
+    const noticeAdHint = document.getElementById("noticeAdHint");
+    const studentAdLabel = document.getElementById("studentAdLabel");
+    const studentAdHint = document.getElementById("studentAdHint");
+    const bottomAdLabel = document.getElementById("bottomAdLabel");
+    const bottomAdHint = document.getElementById("bottomAdHint");
+    if (noticeAdLabel) noticeAdLabel.textContent = isHi ? "विज्ञापन" : "Advertisement";
+    if (noticeAdHint) noticeAdHint.textContent = isHi
+      ? "सूचना की पूरी सामग्री के बाद — Native Ad"
+      : "Native Ad after the complete notice";
+    if (studentAdLabel) studentAdLabel.textContent = isHi ? "विज्ञापन" : "Advertisement";
+    if (studentAdHint) studentAdHint.textContent = isHi
+      ? "पूरे विद्यार्थी रिकॉर्ड और फीस विवरण के बाद — Native Ad"
+      : "Native Ad after the complete student record and fee details";
+    if (bottomAdLabel) bottomAdLabel.textContent = isHi ? "विज्ञापन" : "Advertisement";
+    if (bottomAdHint) bottomAdHint.textContent = isHi
+      ? "सबसे नीचे स्थायी छोटा Banner Ad"
+      : "Small permanent banner at the bottom";
   }
 
   function renderTopBanner() {

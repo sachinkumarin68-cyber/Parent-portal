@@ -12,9 +12,7 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
   body { background: #f1f5f9; color: #0f172a; padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
-  body.parent-inline-ad-active { padding-bottom: 12px; }
   #fullScreenNoticeModal .notice-fs-scroll { padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
-  body.parent-inline-ad-active #fullScreenNoticeModal .notice-fs-scroll { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   #noticeAdSlot, #studentAdSlot { width:100%; max-width:100%; margin:12px 0 16px; box-sizing:border-box; min-height:0; }
   #noticeAdSlot:not(.ad-native-loaded) .ad-slot-copy, #studentAdSlot:not(.ad-native-loaded) .ad-slot-copy { display:none; }
   #noticeAdSlot.ad-native-loaded, #studentAdSlot.ad-native-loaded { overflow:visible; }
@@ -236,6 +234,7 @@
   .ad-slot-student { margin:8px 0 12px; min-height:58px; box-sizing:border-box; }
   .ad-slot-notice { min-height:58px; box-sizing:border-box; }
   .ad-slot.ad-native-loaded { display:block; min-height:0; padding:0; border:0; background:transparent; overflow:visible; }
+  .ad-slot.ad-banner-loaded { display:block; min-height:50px; padding:0; border:0; background:transparent; overflow:hidden; }
   .ad-slot-bottom .ad-slot-inner { flex-direction:column; gap:2px; }
   .ad-slot-bottom .ad-slot-inner strong { color:#334155; font-size:11px; }
   .ad-slot-bottom .ad-slot-inner span { color:#64748b; font-size:10px; font-weight:600; }
@@ -381,7 +380,8 @@
   // and showInterstitial(placement). This HTML does not contain AdMob App IDs.
   const PARENT_AD_CONFIG = Object.freeze({
     interstitialIntervalMs: 6 * 60 * 60 * 1000,
-    lastShownStorageKey: "parent_portal_admob_interstitial_last_shown_v1",
+    lastShownStorageKey: "parent_portal_fullscreen_last_shown_v2",
+    legacyLastShownStorageKey: "parent_portal_admob_interstitial_last_shown_v1",
     yearSwitchCountStorageKey: "parent_portal_year_switch_count_v1",
     yearSwitchDateStorageKey: "parent_portal_year_switch_date_v1",
     placements: Object.freeze({
@@ -410,13 +410,33 @@
     if (label) label.style.display = "none";
   };
 
+  // A compact AdMob banner may occupy an inline slot when that placement has
+  // a banner fill. The slot remains in normal document flow; Android positions
+  // the native AdView over this exact reserved rectangle.
+  window.parentPortalSetBannerAdSize = function(containerId, heightCssPx) {
+    const slot = document.getElementById(String(containerId || ""));
+    const height = Number(heightCssPx || 50);
+    if (!slot || !Number.isFinite(height) || height < 45) return;
+    slot.classList.add("ad-banner-loaded");
+    slot.classList.remove("ad-native-loaded");
+    slot.style.height = `${Math.ceil(height)}px`;
+    slot.style.minHeight = `${Math.ceil(height)}px`;
+    slot.style.padding = "0";
+    slot.style.border = "0";
+    slot.style.overflow = "hidden";
+    const label = slot.querySelector(".ad-slot-copy");
+    if (label) label.style.display = "none";
+    try { if (window.AndroidParentAds) window.AndroidParentAds.updatePositions(); } catch (_) {}
+  };
+
   let _parentInterstitialRequestPending = false;
   let _parentLastSafeActionAt = 0;
 
   function getParentLastInterstitialAt() {
     try {
-      const raw = localStorage.getItem(PARENT_AD_CONFIG.lastShownStorageKey);
-      const value = Number(raw || 0);
+      const current = Number(localStorage.getItem(PARENT_AD_CONFIG.lastShownStorageKey) || 0);
+      const legacy = Number(localStorage.getItem(PARENT_AD_CONFIG.legacyLastShownStorageKey) || 0);
+      const value = Math.max(current, legacy);
       return Number.isFinite(value) && value > 0 ? value : 0;
     } catch (_) {
       return 0;
@@ -476,6 +496,9 @@
 
   // Native Android code must dispatch this event only after AdMob confirms
   // that the interstitial was actually shown (not merely requested or loaded).
+  window.addEventListener("parentportal:fullscreen-shown", (event) => {
+    markParentInterstitialShown(event && event.detail && event.detail.shownAt);
+  });
   window.addEventListener("parentportal:interstitial-shown", (event) => {
     markParentInterstitialShown(event && event.detail && event.detail.shownAt);
   });
@@ -553,7 +576,7 @@
       const active = id === nextSlot;
       slot.classList.toggle("hide", !active);
       if (!active) {
-        slot.classList.remove("ad-native-loaded");
+        slot.classList.remove("ad-native-loaded", "ad-banner-loaded", "ad-failed");
         slot.style.height = ""; slot.style.minHeight = ""; slot.style.padding = ""; slot.style.border = "";
         const label = slot.querySelector(".ad-slot-copy");
         if (label) label.style.display = "";
@@ -564,17 +587,25 @@
     const inlineActive = Boolean(nextSlot);
     document.body.classList.toggle("parent-inline-ad-active", inlineActive);
     const bottomSlot = document.getElementById("bottomAdSlot");
-    if (bottomSlot) bottomSlot.style.display = inlineActive ? "none" : "flex";
+    if (bottomSlot) bottomSlot.style.display = "flex";
     try {
-      if (typeof bridge.setBottomBannerVisible === "function") bridge.setBottomBannerVisible(!inlineActive);
+      // The permanent bottom banner is not removed when an inline ad is shown.
+      if (typeof bridge.setBottomBannerVisible === "function") bridge.setBottomBannerVisible(true);
       if (typeof bridge.showBanner === "function") {
         bridge.showBanner("bottomAdContainer", "bottom_banner", PARENT_AD_CONFIG.placements.bottom);
       }
     } catch (_) {}
 
-    if (nextSlot && (nextSlot !== _parentActiveInlineAdSlot || !document.getElementById(nextSlot)?.classList.contains("ad-native-loaded"))) {
-      const unit = nextSlot === "noticeAdSlot" ? PARENT_AD_CONFIG.placements.notice : PARENT_AD_CONFIG.placements.student;
-      try { if (typeof bridge.loadNative === "function") bridge.loadNative(nextSlot, nextSlot === "noticeAdSlot" ? "notice_native" : "student_details_native", unit); } catch (_) {}
+    if (nextSlot) {
+      const activeElement = document.getElementById(nextSlot);
+      const hasAd = activeElement && (activeElement.classList.contains("ad-native-loaded") || activeElement.classList.contains("ad-banner-loaded") || activeElement.classList.contains("ad-failed"));
+      if (nextSlot !== _parentActiveInlineAdSlot || !hasAd) {
+        try {
+          if (typeof bridge.showBanner === "function") {
+            bridge.showBanner(nextSlot, nextSlot === "noticeAdSlot" ? "notice_banner" : "student_details_banner", PARENT_AD_CONFIG.placements.bottom);
+          }
+        } catch (_) {}
+      }
     }
     _parentActiveInlineAdSlot = nextSlot;
   }
@@ -583,16 +614,26 @@
     refreshParentAdSlots();
   }
 
+  window.addEventListener("parentportal:inline-banner-failed", (event) => {
+    const failedId = event && event.detail && event.detail.placement;
+    if (failedId !== _parentActiveInlineAdSlot) return;
+    const slot = document.getElementById(failedId);
+    const nativeUnit = failedId === "noticeAdSlot" ? PARENT_AD_CONFIG.placements.notice : PARENT_AD_CONFIG.placements.student;
+    if (slot && window.AndroidParentAds && typeof window.AndroidParentAds.loadNative === "function") {
+      try { window.AndroidParentAds.loadNative(failedId, failedId === "noticeAdSlot" ? "notice_native_fallback" : "student_native_fallback", nativeUnit); return; } catch (_) {}
+    }
+    if (slot) { slot.classList.add("hide", "ad-failed"); slot.classList.remove("ad-banner-loaded"); slot.style.height = ""; slot.style.minHeight = ""; }
+  });
+
   window.addEventListener("parentportal:native-failed", (event) => {
     const failedId = event && event.detail && event.detail.placement;
-    if (failedId === _parentActiveInlineAdSlot) {
-      const slot = document.getElementById(failedId);
-      if (slot) { slot.classList.add("hide"); slot.classList.remove("ad-native-loaded"); slot.style.height = ""; slot.style.minHeight = ""; }
-      _parentActiveInlineAdSlot = "";
-      document.body.classList.remove("parent-inline-ad-active");
-      const bottomSlot = document.getElementById("bottomAdSlot");
-      if (bottomSlot) bottomSlot.style.display = "flex";
-      try { if (window.AndroidParentAds && typeof window.AndroidParentAds.setBottomBannerVisible === "function") window.AndroidParentAds.setBottomBannerVisible(true); } catch (_) {}
+    if (failedId !== _parentActiveInlineAdSlot) return;
+    const slot = document.getElementById(failedId);
+    if (slot) {
+      slot.classList.add("hide", "ad-failed");
+      slot.classList.remove("ad-banner-loaded", "ad-native-loaded");
+      slot.style.height = "";
+      slot.style.minHeight = "";
     }
   });
 

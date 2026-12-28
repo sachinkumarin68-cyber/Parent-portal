@@ -378,10 +378,11 @@
     yearSwitchCountStorageKey: "parent_portal_year_switch_count_v1",
     yearSwitchDateStorageKey: "parent_portal_year_switch_date_v1",
     placements: Object.freeze({
-      bottom: "parent_bottom_banner",
-      notice: "parent_notice_list_native",
-      student: "parent_student_details_native",
-      interstitial: "parent_interstitial_six_hour"
+      bottom: "ca-app-pub-6370824402566386/6625833960",
+      notice: "ca-app-pub-6370824402566386/2502279791",
+      student: "ca-app-pub-6370824402566386/9806054741",
+      interstitial: "ca-app-pub-6370824402566386/3256600444",
+      appOpen: "ca-app-pub-6370824402566386/7670845998"
     })
   });
 
@@ -484,8 +485,9 @@
     _parentInterstitialRequestPending = true;
     try {
       const result = window.AndroidParentAds.showInterstitial(
-        PARENT_AD_CONFIG.placements.interstitial,
-        String(reason || "safe_transition")
+        "interstitialAdSlot",
+        String(reason || "safe_transition"),
+        PARENT_AD_CONFIG.placements.interstitial
       );
       if (result && typeof result.then === "function") {
         result.then((shown) => {
@@ -508,18 +510,23 @@
     const bridge = window.AndroidParentAds;
     if (!bridge) return;
     try {
+      if (typeof bridge.configureAppOpen === "function") {
+        bridge.configureAppOpen(PARENT_AD_CONFIG.placements.appOpen, 4 * 60 * 60 * 1000);
+      }
+    } catch (_) {}
+    try {
       if (typeof bridge.showBanner === "function") {
-        bridge.showBanner("bottomAdContainer", PARENT_AD_CONFIG.placements.bottom);
+        bridge.showBanner("bottomAdContainer", "bottom_banner", PARENT_AD_CONFIG.placements.bottom);
       }
       const noticeSlot = document.getElementById("noticeAdSlot");
       if (noticeSlot && !noticeSlot.classList.contains("hide") &&
           typeof bridge.loadNative === "function") {
-        bridge.loadNative("noticeAdSlot", PARENT_AD_CONFIG.placements.notice);
+        bridge.loadNative("noticeAdSlot", "notice_native", PARENT_AD_CONFIG.placements.notice);
       }
       const studentSlot = document.getElementById("studentAdSlot");
       if (studentSlot && !studentSlot.classList.contains("hide") &&
           typeof bridge.loadNative === "function") {
-        bridge.loadNative("studentAdSlot", PARENT_AD_CONFIG.placements.student);
+        bridge.loadNative("studentAdSlot", "student_details_native", PARENT_AD_CONFIG.placements.student);
       }
     } catch (_) {
       // Ad failures must never break portal workflows.

@@ -12,6 +12,10 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
   body { background: #f1f5f9; color: #0f172a; padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  body.parent-inline-ad-active { padding-bottom: 12px; }
+  #fullScreenNoticeModal .notice-fs-scroll { padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  #noticeAdSlot, #studentAdSlot { width:100%; max-width:100%; margin:12px 0 16px; box-sizing:border-box; }
+  #noticeAdSlot.ad-native-loaded, #studentAdSlot.ad-native-loaded { overflow:visible; }
 
   .topbar { position: relative; z-index: 96; background: linear-gradient(120deg, #1d4ed8, #2563eb); color: #fff; padding: 14px 16px 16px; }
   .logo-top-img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: #fff; border: 2px solid rgba(255,255,255,0.85); display: block; margin-bottom: 8px; }
@@ -249,6 +253,9 @@
   </div>
   <div class="notice-fs-scroll">
     <div id="fsNoticeContent"></div>
+    <div id="noticeAdSlot" class="ad-slot ad-slot-notice hide" aria-label="Advertisement placement">
+      <div class="ad-slot-copy"><strong id="noticeAdLabel">विज्ञापन</strong><span id="noticeAdHint">सूचना की पूरी सामग्री के नीचे</span></div>
+    </div>
   </div>
 </div>
 
@@ -305,9 +312,6 @@
         <span class="notice-hint" id="noticeHintTxt">Tap to view</span>
       </div>
       <div id="noticesContainer" class="notice-vertical-list hide"></div>
-      <div id="noticeAdSlot" class="ad-slot ad-slot-notice hide" aria-label="Advertisement placement">
-        <div class="ad-slot-copy"><strong id="noticeAdLabel">विज्ञापन</strong><span id="noticeAdHint">सूची के नीचे — Native Ad / Banner</span></div>
-      </div>
     </div>
 
     <div id="schoolSelectCard" class="card">
@@ -524,6 +528,8 @@
     }
   }
 
+  let _parentActiveInlineAdSlot = "";
+
   function refreshParentAdSlots() {
     const bridge = window.AndroidParentAds;
     if (!bridge) return;
@@ -532,35 +538,61 @@
         bridge.configureAppOpen(PARENT_AD_CONFIG.placements.appOpen, 4 * 60 * 60 * 1000);
       }
     } catch (_) {}
+
+    const reader = document.getElementById("fullScreenNoticeModal");
+    const readerOpen = Boolean(activeFullScreenNoticeId && reader && !reader.classList.contains("hide"));
+    const hasExpandedFeeCard = Boolean(state.expandedStudentIds && state.expandedStudentIds.length);
+    const nextSlot = readerOpen ? "noticeAdSlot" : (hasExpandedFeeCard ? "studentAdSlot" : "");
+    const allSlots = ["noticeAdSlot", "studentAdSlot"];
+
+    allSlots.forEach((id) => {
+      const slot = document.getElementById(id);
+      if (!slot) return;
+      const active = id === nextSlot;
+      slot.classList.toggle("hide", !active);
+      if (!active) {
+        slot.classList.remove("ad-native-loaded");
+        slot.style.height = ""; slot.style.minHeight = ""; slot.style.padding = ""; slot.style.border = "";
+        const label = slot.querySelector(".ad-slot-copy");
+        if (label) label.style.display = "";
+        if (typeof bridge.removeNative === "function") bridge.removeNative(id);
+      }
+    });
+
+    const inlineActive = Boolean(nextSlot);
+    document.body.classList.toggle("parent-inline-ad-active", inlineActive);
+    const bottomSlot = document.getElementById("bottomAdSlot");
+    if (bottomSlot) bottomSlot.style.display = inlineActive ? "none" : "flex";
     try {
+      if (typeof bridge.setBottomBannerVisible === "function") bridge.setBottomBannerVisible(!inlineActive);
       if (typeof bridge.showBanner === "function") {
         bridge.showBanner("bottomAdContainer", "bottom_banner", PARENT_AD_CONFIG.placements.bottom);
       }
-      const noticeSlot = document.getElementById("noticeAdSlot");
-      if (noticeSlot && !noticeSlot.classList.contains("hide") &&
-          typeof bridge.loadNative === "function") {
-        bridge.loadNative("noticeAdSlot", "notice_native", PARENT_AD_CONFIG.placements.notice);
-      }
-      const studentSlot = document.getElementById("studentAdSlot");
-      if (studentSlot && !studentSlot.classList.contains("hide") &&
-          typeof bridge.loadNative === "function") {
-        bridge.loadNative("studentAdSlot", "student_details_native", PARENT_AD_CONFIG.placements.student);
-      }
-    } catch (_) {
-      // Ad failures must never break portal workflows.
+    } catch (_) {}
+
+    if (nextSlot && (nextSlot !== _parentActiveInlineAdSlot || !document.getElementById(nextSlot)?.classList.contains("ad-native-loaded"))) {
+      const unit = nextSlot === "noticeAdSlot" ? PARENT_AD_CONFIG.placements.notice : PARENT_AD_CONFIG.placements.student;
+      try { if (typeof bridge.loadNative === "function") bridge.loadNative(nextSlot, nextSlot === "noticeAdSlot" ? "notice_native" : "student_details_native", unit); } catch (_) {}
     }
+    _parentActiveInlineAdSlot = nextSlot;
   }
 
   function updateParentAdSlotsVisibility() {
-    const noticeSlot = document.getElementById("noticeAdSlot");
-    const noticeList = document.getElementById("noticesContainer");
-    const hasNotices = Boolean(state.notices && state.notices.length);
-    if (noticeSlot) noticeSlot.classList.toggle("hide", !(state.noticesOpen && hasNotices));
-    const studentSlot = document.getElementById("studentAdSlot");
-    const hasSelectedStudents = Boolean(state.selectedStudentIds && state.selectedStudentIds.length);
-    if (studentSlot) studentSlot.classList.toggle("hide", !hasSelectedStudents);
     refreshParentAdSlots();
   }
+
+  window.addEventListener("parentportal:native-failed", (event) => {
+    const failedId = event && event.detail && event.detail.placement;
+    if (failedId === _parentActiveInlineAdSlot) {
+      const slot = document.getElementById(failedId);
+      if (slot) { slot.classList.add("hide"); slot.classList.remove("ad-native-loaded"); slot.style.height = ""; slot.style.minHeight = ""; }
+      _parentActiveInlineAdSlot = "";
+      document.body.classList.remove("parent-inline-ad-active");
+      const bottomSlot = document.getElementById("bottomAdSlot");
+      if (bottomSlot) bottomSlot.style.display = "flex";
+      try { if (window.AndroidParentAds && typeof window.AndroidParentAds.setBottomBannerVisible === "function") window.AndroidParentAds.setBottomBannerVisible(true); } catch (_) {}
+    }
+  });
 
   const SUPABASE_URL = "https://uaogdjzazgtpujfhmweh.supabase.co";
   const SUPABASE_KEY = "sb_publishable_C3_KBdmox0LM_lgRxp_EAA__j8x3lHW";
@@ -1058,6 +1090,7 @@
     activeFullScreenNoticeId = null;
     const modal = document.getElementById("fullScreenNoticeModal");
     if (modal) modal.classList.add("hide");
+    updateParentAdSlotsVisibility();
     // A video is only eligible after the notice has been closed and the
     // six-hour interval has elapsed. It is never launched inside the reader.
     window.setTimeout(() => maybeRequestParentInterstitial("notice_reader_closed"), 450);
@@ -1129,6 +1162,7 @@
       </div>
     `;
     modal.classList.remove("hide");
+    updateParentAdSlotsVisibility();
   }
 
   function selectSavedSchool(code) {
@@ -2352,6 +2386,7 @@
 
     if (!chosen.length) {
       area.innerHTML = "";
+      updateParentAdSlotsVisibility();
       return;
     }
 
@@ -2548,6 +2583,7 @@
         ${drawerHtml}
       </article>`;
     }).join("");
+    updateParentAdSlotsVisibility();
   }
 
   function renderNotices() {

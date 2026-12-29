@@ -288,6 +288,7 @@
     <a class="help-link" href="https://wa.me/919044506138" target="_blank" rel="noopener">WhatsApp: 9044506138</a>
     <div class="help-link">Mobile: 9044506138</div>
     <a class="help-link" href="mailto:schoolportal.help.in@gmail.com">Gmail: schoolportal.help.in@gmail.com</a>
+    <a class="help-link" href="./privacy-policy.html" target="_blank" rel="noopener" id="privacyPolicyLink">Privacy Policy / गोपनीयता नीति</a>
   </div>
 </div>
 
@@ -330,6 +331,17 @@
       <div class="saved-schools" id="savedSchoolsList"></div>
     </div>
 
+    <!-- Prominent privacy disclosure shown before student personal details are submitted -->
+    <div class="card" id="parentPrivacyNotice" style="border-color:#93c5fd;background:#eff6ff;">
+      <div id="parentPrivacyNoticeText" style="font-size:12px;line-height:1.55;color:#1e3a8a;font-weight:600;">
+        Privacy notice: To find a student, this app sends the school details and the student name, date of birth, and at least one parent's name that you enter to the school's secured Parent Portal service. Google AdMob may process device and advertising data to provide and measure ads. Read the <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">Privacy Policy</a>.
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;margin-top:9px;font-size:12px;line-height:1.45;color:#0f172a;font-weight:700;">
+        <input type="checkbox" id="parentPrivacyAck" style="margin-top:2px;flex:0 0 auto;">
+        <span id="parentPrivacyAckText">I am the parent/guardian or authorized person, and I have read this notice and the Privacy Policy.</span>
+      </label>
+    </div>
+
     <!-- Compact Add Student Strip -->
     <div class="add-stu-compact-card">
       <div class="add-stu-strip-bar" onclick="toggleAddStudentBox()">
@@ -359,7 +371,7 @@
 
     <div id="selectedStudentsArea"></div>
     <div id="studentAdSlot" class="ad-slot ad-slot-student hide" aria-label="Advertisement placement">
-      <div class="ad-slot-copy"><strong id="studentAdLabel">विज्ञापन</strong><span id="studentAdHint">विद्यार्थी रिकॉर्ड के बाद — Native Ad / Banner</span></div>
+      <div class="ad-slot-copy"><strong id="studentAdLabel">विज्ञापन</strong><span id="studentAdHint">विद्यार्थी रिकॉर्ड के बाद — Native Ad</span></div>
     </div>
   </div>
 </div>
@@ -600,9 +612,14 @@
       const activeElement = document.getElementById(nextSlot);
       const hasAd = activeElement && (activeElement.classList.contains("ad-native-loaded") || activeElement.classList.contains("ad-banner-loaded") || activeElement.classList.contains("ad-failed"));
       if (nextSlot !== _parentActiveInlineAdSlot || !hasAd) {
+        const nativeUnit = nextSlot === "noticeAdSlot"
+          ? PARENT_AD_CONFIG.placements.notice
+          : PARENT_AD_CONFIG.placements.student;
         try {
-          if (typeof bridge.showBanner === "function") {
-            bridge.showBanner(nextSlot, nextSlot === "noticeAdSlot" ? "notice_banner" : "student_details_banner", PARENT_AD_CONFIG.placements.bottom);
+          if (typeof bridge.loadNative === "function") {
+            // These two AdMob units are configured as Native Advanced.
+            // Request Native directly; never send a Banner request to them.
+            bridge.loadNative(nextSlot, nextSlot === "noticeAdSlot" ? "notice_native" : "student_details_native", nativeUnit);
           }
         } catch (_) {}
       }
@@ -2220,6 +2237,12 @@
 
   async function findMatchingStudents() {
     const isHi = state.lang === "hi";
+    const privacyAck = document.getElementById("parentPrivacyAck");
+    if (!privacyAck || !privacyAck.checked) {
+      document.getElementById("matchResults").innerHTML = `<div style="font-size:12px;color:#dc2626;margin-top:6px;">${isHi ? "आगे बढ़ने से पहले कृपया गोपनीयता सूचना पढ़कर सहमति दें।" : "Please read the privacy notice and confirm before continuing."}</div>`;
+      if (privacyAck) privacyAck.focus();
+      return;
+    }
     if (!state.schoolCode || !state.schoolInfo) {
       setSchoolVerifyAlert(
         isHi
@@ -2762,6 +2785,16 @@
     document.getElementById("noticeHintTxt").textContent = isHi ? "देखने के लिए टैप करें" : "Tap to view";
     document.getElementById("btnHelpFab").textContent = isHi ? "सहायता" : "Help";
     document.getElementById("helpTitleTxt").textContent = isHi ? "सहायता" : "Support";
+    const privacyNotice = document.getElementById("parentPrivacyNoticeText");
+    if (privacyNotice) privacyNotice.innerHTML = isHi
+      ? 'गोपनीयता सूचना: विद्यार्थी खोजने के लिए आपके द्वारा भरे गए विद्यालय के विवरण, विद्यार्थी का नाम, जन्म तिथि और माता या पिता में से कम-से-कम एक का नाम सुरक्षित Parent Portal सेवा को भेजा जाता है। Google AdMob विज्ञापन दिखाने और उनका मापन करने के लिए डिवाइस तथा विज्ञापन-संबंधी डेटा संसाधित कर सकता है। <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">गोपनीयता नीति पढ़ें</a>।'
+      : `Privacy notice: To find a student, this app sends the school details and the student name, date of birth, and at least one parent's name that you enter to the school's secured Parent Portal service. Google AdMob may process device and advertising data to provide and measure ads. Read the <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">Privacy Policy</a>.;`
+    const privacyAckText = document.getElementById("parentPrivacyAckText");
+    if (privacyAckText) privacyAckText.textContent = isHi
+      ? "मैं माता-पिता/अभिभावक या अधिकृत व्यक्ति हूँ और मैंने यह सूचना तथा गोपनीयता नीति पढ़ ली है।"
+      : "I am the parent/guardian or authorized person, and I have read this notice and the Privacy Policy.";
+    const privacyLink = document.getElementById("privacyPolicyLink");
+    if (privacyLink) privacyLink.textContent = isHi ? "गोपनीयता नीति / Privacy Policy" : "Privacy Policy / गोपनीयता नीति";
 
     // Keep every ad-placement hint consistent with the selected portal language.
     const noticeAdLabel = document.getElementById("noticeAdLabel");

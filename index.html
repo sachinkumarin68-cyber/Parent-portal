@@ -337,7 +337,7 @@
         Privacy notice: To find a student, this app sends the school details and the student name, date of birth, and at least one parent's name that you enter to the school's secured Parent Portal service. Google AdMob may process device and advertising data to provide and measure ads. Read the <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">Privacy Policy</a>.
       </div>
       <label style="display:flex;align-items:flex-start;gap:8px;margin-top:9px;font-size:12px;line-height:1.45;color:#0f172a;font-weight:700;">
-        <input type="checkbox" id="parentPrivacyAck" style="margin-top:2px;flex:0 0 auto;">
+        <input type="checkbox" id="parentPrivacyAck" onchange="handleParentPrivacyAck(this)" style="margin-top:2px;flex:0 0 auto;">
         <span id="parentPrivacyAckText">I am the parent/guardian or authorized person, and I have read this notice and the Privacy Policy.</span>
       </label>
     </div>
@@ -2235,6 +2235,41 @@
     }
   }
 
+  const PARENT_PRIVACY_CONSENT_KEY = "parent_portal_privacy_consent_v1";
+
+  function initParentPrivacyConsent() {
+    const notice = document.getElementById("parentPrivacyNotice");
+    const checkbox = document.getElementById("parentPrivacyAck");
+    if (!notice || !checkbox) return;
+    let accepted = false;
+    try {
+      accepted = localStorage.getItem(PARENT_PRIVACY_CONSENT_KEY) === "accepted";
+    } catch (e) {
+      console.warn("Privacy consent storage is unavailable:", e);
+    }
+    checkbox.checked = accepted;
+    notice.style.display = accepted ? "none" : "";
+  }
+
+  function handleParentPrivacyAck(checkbox) {
+    const notice = document.getElementById("parentPrivacyNotice");
+    if (!notice || !checkbox) return;
+    if (checkbox.checked) {
+      try {
+        localStorage.setItem(PARENT_PRIVACY_CONSENT_KEY, "accepted");
+      } catch (e) {
+        // Keep the current-session acknowledgement, but do not claim it was saved.
+        console.warn("Privacy consent could not be saved on this device:", e);
+      }
+      notice.style.display = "none";
+    } else {
+      try { localStorage.removeItem(PARENT_PRIVACY_CONSENT_KEY); } catch (e) {}
+      notice.style.display = "";
+    }
+    const results = document.getElementById("matchResults");
+    if (results) results.innerHTML = "";
+  }
+
   async function findMatchingStudents() {
     const isHi = state.lang === "hi";
     const privacyAck = document.getElementById("parentPrivacyAck");
@@ -2788,7 +2823,7 @@
     const privacyNotice = document.getElementById("parentPrivacyNoticeText");
     if (privacyNotice) privacyNotice.innerHTML = isHi
       ? 'गोपनीयता सूचना: विद्यार्थी खोजने के लिए आपके द्वारा भरे गए विद्यालय के विवरण, विद्यार्थी का नाम, जन्म तिथि और माता या पिता में से कम-से-कम एक का नाम सुरक्षित Parent Portal सेवा को भेजा जाता है। Google AdMob विज्ञापन दिखाने और उनका मापन करने के लिए डिवाइस तथा विज्ञापन-संबंधी डेटा संसाधित कर सकता है। <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">गोपनीयता नीति पढ़ें</a>।'
-      : `Privacy notice: To find a student, this app sends the school details and the student name, date of birth, and at least one parent's name that you enter to the school's secured Parent Portal service. Google AdMob may process device and advertising data to provide and measure ads. Read the <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">Privacy Policy</a>.;`
+      : `Privacy notice: To find a student, this app sends the school details and the student name, date of birth, and at least one parent's name that you enter to the school's secured Parent Portal service. Google AdMob may process device and advertising data to provide and measure ads. Read the <a href="./privacy-policy.html" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline;color:#1d4ed8;">Privacy Policy</a>.`
     const privacyAckText = document.getElementById("parentPrivacyAckText");
     if (privacyAckText) privacyAckText.textContent = isHi
       ? "मैं माता-पिता/अभिभावक या अधिकृत व्यक्ति हूँ और मैंने यह सूचना तथा गोपनीयता नीति पढ़ ली है।"
@@ -2889,6 +2924,7 @@
     updateParentAdSlotsVisibility();
   }
 
+  initParentPrivacyConsent();
   loadLocal();
   if (state.schoolCode && state.verifiedCreds) {
     document.getElementById("inpState").value = state.verifiedCreds.state || "";
